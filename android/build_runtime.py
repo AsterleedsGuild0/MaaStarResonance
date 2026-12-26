@@ -19,8 +19,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from android.prepare import ABIS, load_config, read_requirements
-
 
 def sha256_file(path: Path) -> str:
     """流式计算下载产物的 SHA-256。"""
@@ -28,9 +26,7 @@ def sha256_file(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def verify_core_archive(
-    path: Path, abi: str, config: dict[str, Any]
-) -> dict[str, Any]:
+def verify_core_archive(path: Path, abi: str, config: dict[str, Any]) -> dict[str, Any]:
     """拒绝损坏、错误 ABI 或与客户端框架版本不一致的内核。"""
     core = config["agentCore"]
     if sha256_file(path) != core["sha256"][abi]:
@@ -55,9 +51,7 @@ def verify_pure_wheel(path: Path, version: str) -> None:
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         wheel = next(name for name in names if name.endswith(".dist-info/WHEEL"))
-        metadata = next(
-            name for name in names if name.endswith(".dist-info/METADATA")
-        )
+        metadata = next(name for name in names if name.endswith(".dist-info/METADATA"))
         wheel_info = BytesParser().parsebytes(archive.read(wheel))
         package = BytesParser().parsebytes(archive.read(metadata))
         tags = wheel_info.get_all("Tag", [])
@@ -74,6 +68,8 @@ def verify_pure_wheel(path: Path, version: str) -> None:
 
 def build_runtime(abi: str, app_root: Path, output: Path) -> None:
     """调用固定外壳的 Android wheel 安装器，不经过 P4A 或宿主依赖解析。"""
+    from android.prepare import load_config, read_requirements
+
     config = load_config()
     requirements = read_requirements(PROJECT_ROOT / "requirements-android.txt")
     core = config["agentCore"]
@@ -82,10 +78,7 @@ def build_runtime(abi: str, app_root: Path, output: Path) -> None:
     filename = f"agent-core-{core['python']}-{abi}.tar.gz"
     archive = downloads / filename
     if not archive.is_file():
-        url = (
-            f"https://github.com/{core['repository']}/releases/download/"
-            f"{core['tag']}/{filename}"
-        )
+        url = f"https://github.com/{core['repository']}/releases/download/{core['tag']}/{filename}"
         request = urllib.request.Request(url, headers={"User-Agent": "MaaStarResonance"})
         part = archive.with_suffix(".part")
         with urllib.request.urlopen(request, timeout=120) as source:
@@ -103,9 +96,16 @@ def build_runtime(abi: str, app_root: Path, output: Path) -> None:
     if not existing:
         subprocess.run(
             [
-                sys.executable, "-m", "pip", "wheel", "--no-deps",
-                "--no-binary=rapidfuzz", "--config-settings=wheel.cmake=false",
-                "--wheel-dir", str(wheels), f"rapidfuzz=={version}",
+                sys.executable,
+                "-m",
+                "pip",
+                "wheel",
+                "--no-deps",
+                "--no-binary=rapidfuzz",
+                "--config-settings=wheel.cmake=false",
+                "--wheel-dir",
+                str(wheels),
+                f"rapidfuzz=={version}",
             ],
             check=True,
         )
@@ -118,11 +118,19 @@ def build_runtime(abi: str, app_root: Path, output: Path) -> None:
     environment["PIP_FIND_LINKS"] = str(wheels.resolve())
     subprocess.run(
         [
-            sys.executable, str(app_root / "scripts/build_agent_bundle.py"),
-            "--core", str(archive.resolve()), "--abi", abi,
-            "--out", str((output / "agent-dist").resolve()),
-            "--requirements", str(PROJECT_ROOT / "requirements-android.txt"),
-            "--no-deps", "--work", str((output / "runtime-cache").resolve()),
+            sys.executable,
+            str(app_root / "scripts/build_agent_bundle.py"),
+            "--core",
+            str(archive.resolve()),
+            "--abi",
+            abi,
+            "--out",
+            str((output / "agent-dist").resolve()),
+            "--requirements",
+            str(PROJECT_ROOT / "requirements-android.txt"),
+            "--no-deps",
+            "--work",
+            str((output / "runtime-cache").resolve()),
         ],
         env=environment,
         check=True,
@@ -132,8 +140,11 @@ def build_runtime(abi: str, app_root: Path, output: Path) -> None:
         raise ValueError("Android Python executable is missing")
     with zipfile.ZipFile(bundle / "site-packages/pure.zip") as packages:
         required = {
-            "maa/__init__.py", "loguru/__init__.py", "rapidfuzz/__init__.py",
-            "toml/__init__.py", "tzdata/__init__.py",
+            "maa/__init__.py",
+            "loguru/__init__.py",
+            "rapidfuzz/__init__.py",
+            "toml/__init__.py",
+            "tzdata/__init__.py",
         }
         missing = required - set(packages.namelist())
         if missing:
@@ -143,14 +154,12 @@ def build_runtime(abi: str, app_root: Path, output: Path) -> None:
 
 def main() -> None:
     """提供本地与 Actions 共用的运行时组装命令。"""
+    from android.prepare import ABIS
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--abi", choices=ABIS, required=True)
-    parser.add_argument(
-        "--app-root", type=Path, default=PROJECT_ROOT / "android/MaaFwApp"
-    )
-    parser.add_argument(
-        "--output", type=Path, default=PROJECT_ROOT / "android/.build"
-    )
+    parser.add_argument("--app-root", type=Path, default=PROJECT_ROOT / "android/MaaFwApp")
+    parser.add_argument("--output", type=Path, default=PROJECT_ROOT / "android/.build")
     args = parser.parse_args()
     build_runtime(args.abi, args.app_root.resolve(), args.output.resolve())
 

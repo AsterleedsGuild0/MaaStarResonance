@@ -16,7 +16,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from scripts.json_utils import remove_line_comments
 
 ABIS = ("arm64-v8a", "x86_64")
 START_NODE = "Android启动星痕共鸣"
@@ -72,10 +71,10 @@ def load_config(project: Path = PROJECT_ROOT) -> dict[str, Any]:
     return config
 
 
-def prepare_payload(
-    project: Path, output: Path, abi: str, version: str, version_code: int
-) -> dict[str, str]:
+def prepare_payload(project: Path, output: Path, abi: str, version: str, version_code: int) -> dict[str, str]:
     """组装资源、模型、Agent 和单 ABI 配方，返回 CI 需要的公开元数据。"""
+    from scripts.json_utils import remove_line_comments
+
     config = load_config(project)
     if abi not in ABIS:
         raise ValueError(f"Unsupported ABI: {abi}")
@@ -93,7 +92,11 @@ def prepare_payload(
         raise ValueError("This project requires PI V2 with one Python Agent")
     output = output.resolve()
     payload = output / "payload"
-    if project.resolve().is_relative_to(payload) or payload.is_relative_to((project / "assets").resolve()) or payload.is_relative_to((project / "agent").resolve()):
+    if (
+        project.resolve().is_relative_to(payload)
+        or payload.is_relative_to((project / "assets").resolve())
+        or payload.is_relative_to((project / "agent").resolve())
+    ):
         raise ValueError("Android output must not replace project source directories")
     if payload.exists():
         shutil.rmtree(payload)
@@ -101,7 +104,8 @@ def prepare_payload(
     shutil.copytree(project / "assets/resource", payload / "resource")
     shutil.copytree(models, payload / "resource/base/model/ocr", dirs_exist_ok=True)
     shutil.copytree(
-        project / "agent", payload / "agent",
+        project / "agent",
+        payload / "agent",
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "plugins"),
     )
     for name in ("LICENSE", "README.md", "CONTACT"):
@@ -112,56 +116,86 @@ def prepare_payload(
     interface["agent"] = {"child_exec": "python3", "child_args": ["agent/main.py"]}
     for key in ("mirrorchyan_rid", "mirrorchyan_multiplatform"):
         interface.pop(key, None)
-    interface["task"].insert(0, {
-        "name": "启动星痕共鸣",
-        "entry": START_NODE,
-        "description": "首次后台运行时先启动游戏到虚拟屏，再登录游戏并执行其他任务。",
-    })
+    interface["task"].insert(
+        0,
+        {
+            "name": "启动星痕共鸣",
+            "entry": START_NODE,
+            "description": "首次后台运行时先启动游戏到虚拟屏，再登录游戏并执行其他任务。",
+        },
+    )
     write_json(payload / "interface.json", interface)
-    write_json(payload / "resource/base/pipeline/android_start.json", {
-        START_NODE: {
-            "recognition": "DirectHit",
-            "action": {"type": "StartApp", "param": {"package": config["gamePackage"]}},
-        }
-    })
-    write_json(payload / "android-build.json", {
-        "version": version, "versionCode": version_code, "abi": abi,
-        "maaFwApp": config["maaFwApp"], "maafw": config["maafw"],
-        "agentCore": config["agentCore"]["tag"],
-    })
-    write_json(output / "profile.json", {
-        "assets": "payload",
-        "include": ["interface.json", "resource/**", "agent/**", "logo.png", "LICENSE", "README.md", "CONTACT", "android-build.json"],
-        "agent": {
-            "sourceDir": "agent-dist", "abi": [abi],
-            "runtimes": [{
-                "location": "bundle", "executable": "bin/python3",
-                "args": ["-u", "agent/main.py"],
-                "env": {
-                    "PYTHONHOME": "{bundle}/prefix",
-                    "PYTHONPATH": "{bundle}/site-packages/pure.zip:{bundle}/site-packages",
-                    "LD_LIBRARY_PATH": "{bundle}/prefix/lib:{bundle}/site-packages/chaquopy/lib:{nativeLibs}",
-                    "MAAFW_BINARY_PATH": "{nativeLibs}",
-                    "RAPIDFUZZ_IMPLEMENTATION": "python",
-                },
-            }],
+    write_json(
+        payload / "resource/base/pipeline/android_start.json",
+        {
+            START_NODE: {
+                "recognition": "DirectHit",
+                "action": {"type": "StartApp", "param": {"package": config["gamePackage"]}},
+            }
         },
-        "display": {"foreground": False, "presets": [{"label": "720P", "width": 1280, "height": 720, "dpi": 240}]},
-        "app": {
-            "id": config["app"]["applicationId"].rsplit(".", 1)[-1],
-            "label": config["app"]["label"],
-            "icon": "payload/logo.png",
+    )
+    write_json(
+        payload / "android-build.json",
+        {
+            "version": version,
+            "versionCode": version_code,
+            "abi": abi,
+            "maaFwApp": config["maaFwApp"],
+            "maafw": config["maafw"],
+            "agentCore": config["agentCore"]["tag"],
         },
-    })
+    )
+    write_json(
+        output / "profile.json",
+        {
+            "assets": "payload",
+            "include": [
+                "interface.json",
+                "resource/**",
+                "agent/**",
+                "logo.png",
+                "LICENSE",
+                "README.md",
+                "CONTACT",
+                "android-build.json",
+            ],
+            "agent": {
+                "sourceDir": "agent-dist",
+                "abi": [abi],
+                "runtimes": [
+                    {
+                        "location": "bundle",
+                        "executable": "bin/python3",
+                        "args": ["-u", "agent/main.py"],
+                        "env": {
+                            "PYTHONHOME": "{bundle}/prefix",
+                            "PYTHONPATH": "{bundle}/site-packages/pure.zip:{bundle}/site-packages",
+                            "LD_LIBRARY_PATH": "{bundle}/prefix/lib:{bundle}/site-packages/chaquopy/lib:{nativeLibs}",
+                            "MAAFW_BINARY_PATH": "{nativeLibs}",
+                            "RAPIDFUZZ_IMPLEMENTATION": "python",
+                        },
+                    }
+                ],
+            },
+            "display": {"foreground": False, "presets": [{"label": "720P", "width": 1280, "height": 720, "dpi": 240}]},
+            "app": {
+                "id": config["app"]["applicationId"].rsplit(".", 1)[-1],
+                "label": config["app"]["label"],
+                "icon": "payload/logo.png",
+            },
+        },
+    )
     return {
         "app_repository": config["maaFwApp"]["repository"],
         "app_revision": config["maaFwApp"]["revision"],
         "maafw_tag": framework_tag(config["maafw"]),
-        "version_name": version, "version_code": str(version_code),
+        "version_name": version,
+        "version_code": str(version_code),
         "application_id": config["app"]["applicationId"],
         "compile_sdk": str(config["compileSdk"]),
         "sdk_platform": config["sdkPlatform"],
-        "build_tools": config["buildTools"], "ndk_version": config["ndkVersion"],
+        "build_tools": config["buildTools"],
+        "ndk_version": config["ndkVersion"],
         "cmake_version": config["cmakeVersion"],
     }
 
@@ -176,7 +210,10 @@ def main() -> None:
     parser.add_argument("--github-output", type=Path)
     args = parser.parse_args()
     project = tomllib.loads((PROJECT_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-    version = args.version or f"{project['version']}-ci.{os.environ.get('GITHUB_RUN_NUMBER', '0')}.{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}.g{os.environ.get('GITHUB_SHA', 'local')[:7]}"
+    version = (
+        args.version
+        or f"{project['version']}-ci.{os.environ.get('GITHUB_RUN_NUMBER', '0')}.{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}.g{os.environ.get('GITHUB_SHA', 'local')[:7]}"
+    )
     metadata = prepare_payload(PROJECT_ROOT, args.output, args.abi, version, args.version_code)
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8") as stream:

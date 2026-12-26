@@ -18,7 +18,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from android.prepare import ABIS, START_NODE, load_config
 
 ELF_MACHINE = {"arm64-v8a": 183, "x86_64": 62}
 
@@ -26,7 +25,8 @@ ELF_MACHINE = {"arm64-v8a": 183, "x86_64": 62}
 def require_elf(header: bytes, abi: str, name: str) -> None:
     """检查 ELF 位数与机器类型，避免把构建机的解释器或另一 ABI 打包。"""
     if (
-        len(header) < 20 or header[:6] != b"\x7fELF\x02\x01"
+        len(header) < 20
+        or header[:6] != b"\x7fELF\x02\x01"
         or struct.unpack_from("<H", header, 18)[0] != ELF_MACHINE[abi]
     ):
         raise ValueError(f"Wrong ELF architecture: {name}, expected {abi}")
@@ -34,25 +34,35 @@ def require_elf(header: bytes, abi: str, name: str) -> None:
 
 def verify_contents(apk: Path, abi: str, config: dict[str, Any]) -> None:
     """校验内嵌 PI、Agent 描述符及 bundle，而不依赖 APK 文件名。"""
+    from android.prepare import START_NODE
+
     with zipfile.ZipFile(apk) as archive:
         names = set(archive.namelist())
-        packed_abis = {
-            name.split("/")[1] for name in names
-            if name.startswith("lib/") and name.endswith(".so")
-        }
+        packed_abis = {name.split("/")[1] for name in names if name.startswith("lib/") and name.endswith(".so")}
         if packed_abis != {abi}:
             raise ValueError(f"APK ABI mismatch: {sorted(packed_abis)}, expected {abi}")
         for library in (
-            "MaaFramework", "MaaUtils", "MaaAndroidNativeControlUnit",
-            "MaaAgentClient", "MaaAgentServer", "bridge", "launcher", "agentexec",
+            "MaaFramework",
+            "MaaUtils",
+            "MaaAndroidNativeControlUnit",
+            "MaaAgentClient",
+            "MaaAgentServer",
+            "bridge",
+            "launcher",
+            "agentexec",
         ):
             name = f"lib/{abi}/lib{library}.so"
             with archive.open(name) as stream:
                 require_elf(stream.read(20), abi, name)
         with zipfile.ZipFile(io.BytesIO(archive.read("assets/pi.zip"))) as payload:
             required = {
-                "interface.json", "agent/main.py", "LICENSE", "README.md", "CONTACT",
-                "logo.png", "android-build.json",
+                "interface.json",
+                "agent/main.py",
+                "LICENSE",
+                "README.md",
+                "CONTACT",
+                "logo.png",
+                "android-build.json",
                 "resource/base/model/ocr/det.onnx",
                 "resource/base/model/ocr/rec.onnx",
                 "resource/base/model/ocr/keys.txt",
@@ -93,8 +103,12 @@ def verify_contents(apk: Path, abi: str, config: dict[str, Any]) -> None:
 
 
 def verify_install_metadata(
-    badging: str, signing: str, application_id: str,
-    version: str, version_code: int, certificate: str,
+    badging: str,
+    signing: str,
+    application_id: str,
+    version: str,
+    version_code: int,
+    certificate: str,
 ) -> None:
     """核对 aapt2 与 apksigner 的真实产物输出，而非 Gradle 配置值。"""
     attributes = dict(re.findall(r"(\w+)='([^']*)'", badging.splitlines()[0]))
@@ -115,6 +129,8 @@ def verify_install_metadata(
 
 def main() -> None:
     """对构建出的单 ABI APK 执行完整静态产物检查。"""
+    from android.prepare import ABIS, load_config
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
     parser.add_argument("--abi", choices=ABIS, required=True)
@@ -126,16 +142,24 @@ def main() -> None:
     config = load_config()
     signing = subprocess.run(
         [str(args.build_tools / "apksigner"), "verify", "--print-certs", str(args.apk)],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     badging = subprocess.run(
         [str(args.build_tools / "aapt2"), "dump", "badging", str(args.apk)],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
     print(badging, flush=True)
     verify_install_metadata(
-        badging, signing, config["app"]["applicationId"],
-        args.version, args.version_code, args.certificate,
+        badging,
+        signing,
+        config["app"]["applicationId"],
+        args.version,
+        args.version_code,
+        args.certificate,
     )
     verify_contents(args.apk, args.abi, config)
     print(f"Verified signed Android APK: {args.apk}")

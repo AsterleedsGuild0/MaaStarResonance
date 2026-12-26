@@ -1,20 +1,23 @@
 # 初始化开发环境
-from pathlib import Path
-import sys
-REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
-
 import platform
-from agent.logger import logger
 import shutil
+import sys
+from pathlib import Path
 
-
-CURRENT_DIR = Path(__file__).parent.resolve()
 PROJECT_ROOT = (Path(__file__).parent / "..").resolve()
 
 
+def _load_logger():
+    """按脚本路径启动时，先让 Python 能找到仓库中的 agent 包。"""
+    if str(PROJECT_ROOT) not in sys.path:
+        sys.path.insert(0, str(PROJECT_ROOT))
 
+    from agent.logger import logger
+
+    return logger
+
+
+logger = _load_logger()
 
 
 # 识别当前系统环境
@@ -55,7 +58,7 @@ def check_deps_bin_directory():
     deps_dir = PROJECT_ROOT / "deps"
     bin_dir = deps_dir / "bin"
     if not bin_dir.exists():
-        logger.error(f"检测到 MaaFramework Release 依赖缺失")
+        logger.error("检测到 MaaFramework Release 依赖缺失")
         logger.error(
             "请下载 MaaFramework 的 Release 包: https://github.com/MaaXYZ/MaaFramework/releases, 解压到 deps 文件夹中"
         )
@@ -68,7 +71,7 @@ def check_deps_bin_directory():
 def check_virtual_environment():
     venv_dir = PROJECT_ROOT / ".venv"
     if not venv_dir.exists():
-        logger.error(f"检测到虚拟环境缺失")
+        logger.error("检测到虚拟环境缺失")
         logger.error("请先运行 uv sync 命令以创建虚拟环境")
         logger.error(
             "如果你是用其他方式创建虚拟环境, 且不在 .venv 目录下, 请忽略此提示并确保 assets/interface.json 中的 child_exec 路径正确"

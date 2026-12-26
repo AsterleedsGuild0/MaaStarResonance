@@ -30,22 +30,17 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple, Sequence
-from urllib import request, error as urlerror
+from typing import List, Optional, Sequence, Tuple
+from urllib import request
 from zoneinfo import ZoneInfo
-from datetime import datetime, timezone
 
 # Ensure repo root is on sys.path so `python scripts/*.py` works outside package context.
-_SCRIPT_DIR = Path(__file__).resolve().parent
-_REPO_ROOT_FOR_IMPORT = _SCRIPT_DIR.parent
-if str(_REPO_ROOT_FOR_IMPORT) not in sys.path:
-    sys.path.insert(0, str(_REPO_ROOT_FOR_IMPORT))
-
-from scripts.json_utils import strip_interface_json_comments
-
-
 REPO_ROOT = (Path(__file__).parent / "..").resolve()
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 RELEASES_DIR = REPO_ROOT / "releases"
 RELEASES_DIR.mkdir(parents=True, exist_ok=True)
 SOURCE_COPY_DST_DIR = RELEASES_DIR / "source_code"
@@ -86,9 +81,7 @@ def fail(msg: str) -> None:
     sys.exit(1)
 
 
-def run(
-    cmd: List[str], cwd: Optional[Path] = None, check: bool = True
-) -> subprocess.CompletedProcess:
+def run(cmd: List[str], cwd: Optional[Path] = None, check: bool = True) -> subprocess.CompletedProcess:
     info(f"$ {' '.join(cmd)}")
     proc = subprocess.run(cmd, cwd=str(cwd) if cwd else None)
     if check and proc.returncode != 0:
@@ -98,9 +91,7 @@ def run(
 
 def git_short_sha() -> str:
     try:
-        out = subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"], cwd=str(REPO_ROOT)
-        )
+        out = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=str(REPO_ROOT))
         return out.decode().strip()
     except Exception:
         return "unknown"
@@ -108,9 +99,7 @@ def git_short_sha() -> str:
 
 def git_latest_tag_v() -> Optional[str]:
     try:
-        out = subprocess.check_output(
-            ["git", "describe", "--tags", "--match", "v*"], cwd=str(REPO_ROOT)
-        )
+        out = subprocess.check_output(["git", "describe", "--tags", "--match", "v*"], cwd=str(REPO_ROOT))
         tag = out.decode().strip()
         return tag if tag.startswith("v") else None
     except Exception:
@@ -175,9 +164,7 @@ def get_latest_release_info(repo: str, token: Optional[str]) -> Tuple[str, List[
     return get_release_info(repo, token, version=None)
 
 
-def get_release_info(
-    repo: str, token: Optional[str], version: Optional[str] = None
-) -> Tuple[str, List[dict]]:
+def get_release_info(repo: str, token: Optional[str], version: Optional[str] = None) -> Tuple[str, List[dict]]:
     """获取指定版本或最新版本的 release 信息。
 
     Args:
@@ -239,6 +226,8 @@ def prepare_source_copy(repo_root: Path, dest_dir: Path) -> None:
 
     显式排除以 releases/ 开头的路径，避免自包含复制。
     """
+    from scripts.json_utils import strip_interface_json_comments
+
     if dest_dir.exists():
         shutil.rmtree(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -345,9 +334,7 @@ def ensure_ocr_in_source_copy(repo_root: Path, source_copy_dir: Path) -> None:
             shutil.copytree(src, dst, dirs_exist_ok=True)
         else:
             # 明确提示缺失，install.py 将无法继续
-            warn(
-                "缺少 assets/MaaCommonAssets/OCR（OCR 模型）。请将其放置于仓库本地后重试。"
-            )
+            warn("缺少 assets/MaaCommonAssets/OCR（OCR 模型）。请将其放置于仓库本地后重试。")
 
 
 def download(url: str, out_file: Path, token: Optional[str]) -> None:
@@ -375,9 +362,7 @@ def replace_deps_from_extracted(extracted_root: Path, deps_dir: Path) -> None:
     candidates = [extracted_root]
     # 找到第一个包含 bin 或 share 的层次
     found_root = None
-    for base in candidates + list(
-        extracted_root.iterdir() if extracted_root.exists() else []
-    ):
+    for base in candidates + list(extracted_root.iterdir() if extracted_root.exists() else []):
         if not base.exists() or not base.is_dir():
             continue
         if (base / "bin").is_dir() or (base / "share").is_dir():
@@ -569,9 +554,7 @@ def build_one(
     return Path(archive_file)
 
 
-def write_release_metadata(
-    tag: str, artifacts: List[Path], upstream: Optional[dict] = None
-) -> None:
+def write_release_metadata(tag: str, artifacts: List[Path], upstream: Optional[dict] = None) -> None:
     """在 releases/<tag>/ 下写入 SHA256SUMS.txt 与 release.json。"""
     rel_dir = RELEASES_DIR / tag
     # 写 SHA256SUMS
@@ -591,9 +574,7 @@ def write_release_metadata(
     }
     if upstream:
         meta["upstream"] = upstream
-    (rel_dir / "release.json").write_text(
-        json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    (rel_dir / "release.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def load_github_token_from_config() -> Optional[str]:
@@ -616,9 +597,7 @@ def load_github_token_from_config() -> Optional[str]:
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="在本机装配并打包多平台产物")
-    ap.add_argument(
-        "--tag", dest="tag", help="版本标签，如 v1.2.3；若省略，将自动生成临时标记"
-    )
+    ap.add_argument("--tag", dest="tag", help="版本标签，如 v1.2.3；若省略，将自动生成临时标记")
     ap.add_argument(
         "--maafw-version",
         dest="maafw_version",
@@ -640,20 +619,14 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="保留 staging 工作目录（默认构建完成后清理）",
     )
-    ap.add_argument(
-        "--github-token", dest="token", help="可选 GitHub Token(提升速率限制)"
-    )
+    ap.add_argument("--github-token", dest="token", help="可选 GitHub Token(提升速率限制)")
     ap.add_argument("--only-os", help="仅构建指定 OS，逗号分隔，例如: win,linux")
-    ap.add_argument(
-        "--only-arch", help="仅构建指定架构，逗号分隔，例如: x86_64,aarch64"
-    )
+    ap.add_argument("--only-arch", help="仅构建指定架构，逗号分隔，例如: x86_64,aarch64")
     ap.add_argument("--exclude", help="排除的 <os>:<arch>，逗号分隔，例如: win:x86_64")
     return ap.parse_args(argv)
 
 
-def filter_matrix(
-    only_os: Optional[str], only_arch: Optional[str], exclude: Optional[str]
-) -> List[Tuple[str, str]]:
+def filter_matrix(only_os: Optional[str], only_arch: Optional[str], exclude: Optional[str]) -> List[Tuple[str, str]]:
     matrix = PLATFORM_MATRIX[:]
     if only_os:
         allowed_os = {x.strip() for x in only_os.split(",") if x.strip()}
@@ -662,9 +635,7 @@ def filter_matrix(
         allowed_arch = {x.strip() for x in only_arch.split(",") if x.strip()}
         matrix = [m for m in matrix if m[1] in allowed_arch]
     if exclude:
-        ex_set = {
-            tuple(x.strip().split(":", 1)) for x in exclude.split(",") if ":" in x
-        }
+        ex_set = {tuple(x.strip().split(":", 1)) for x in exclude.split(",") if ":" in x}
         matrix = [m for m in matrix if m not in ex_set]
     return matrix
 
@@ -681,9 +652,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     shutil.rmtree(RELEASES_DIR / ".build", ignore_errors=True)
 
     # 读取 token 优先级：scripts/config.toml > CLI 参数 > 环境变量
-    token = (
-        load_github_token_from_config() or args.token or os.environ.get("GITHUB_TOKEN")
-    )
+    token = load_github_token_from_config() or args.token or os.environ.get("GITHUB_TOKEN")
     tag = compute_tag(args.tag, token)
     log_section(f"版本标记: {tag}")
 
@@ -694,23 +663,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     # 预先获取上游 release 信息（减少重复请求与下载）
     log_section("获取上游依赖 release 信息（用于缓存）")
-    selected_maafw_version = (
-        args.maafw_version or os.environ.get("MAAFW_VERSION") or "v6.1.0-rc.1"
-    )
-    selected_mfaa_version = (
-        args.mfaa_version or os.environ.get("MFAA_VERSION") or "v2.17.0-beta.1"
-    )
+    selected_maafw_version = args.maafw_version or os.environ.get("MAAFW_VERSION") or "v6.1.0-rc.1"
+    selected_mfaa_version = args.mfaa_version or os.environ.get("MFAA_VERSION") or "v2.17.0-beta.1"
     info(f"使用指定的 MaaFramework 版本: {selected_maafw_version}")
     info(f"使用指定的 MFAAvalonia 版本: {selected_mfaa_version}")
 
-    maafw_info: Tuple[str, List[dict]] = get_release_info(
-        "MaaXYZ/MaaFramework", token, version=selected_maafw_version
-    )
+    maafw_info: Tuple[str, List[dict]] = get_release_info("MaaXYZ/MaaFramework", token, version=selected_maafw_version)
     mfa_avalonia_info: Optional[Tuple[str, List[dict]]] = None
     try:
-        mfa_avalonia_info = get_release_info(
-            "MaaXYZ/MFAAvalonia", token, version=selected_mfaa_version
-        )
+        mfa_avalonia_info = get_release_info("MaaXYZ/MFAAvalonia", token, version=selected_mfaa_version)
     except Exception as e:
         warn(f"获取 MFAAvalonia release 失败: {e} — 将跳过 MFA 部分")
 

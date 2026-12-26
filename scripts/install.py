@@ -1,20 +1,12 @@
-from pathlib import Path
-import sys
-import re
-
-REPO_ROOT = (Path(__file__).parent / "..").resolve()
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
-
 import json
+import re
 import shutil
-from init_develop_environment import check_ocr_model_directory
-from scripts.json_utils import strip_interface_json_comments
-
-
-
+import sys
+from pathlib import Path
 
 working_dir = (Path(__file__).parent / "..").resolve()
+if str(working_dir) not in sys.path:
+    sys.path.insert(0, str(working_dir))
 install_path = working_dir / Path("install")
 if len(sys.argv) > 1:
     version = sys.argv[1]
@@ -63,6 +55,8 @@ def install_deps():
 
 
 def install_resource():
+    from scripts.init_develop_environment import check_ocr_model_directory
+    from scripts.json_utils import strip_interface_json_comments
 
     check_ocr_model_directory()
 
@@ -139,11 +133,7 @@ def install_embed_python():
         print("以下是可用的 embeddable python zip 文件:")
         for file in (working_dir / "resource/embeddable_python_zip").iterdir():
             print(f" - {file.name}")
-        embed_python_zip_path = (
-            working_dir
-            / f"resource/embeddable_python_zip"
-            / f"python-3.13.7-embed-{arch}.zip"
-        )
+        embed_python_zip_path = working_dir / "resource/embeddable_python_zip" / f"python-3.13.7-embed-{arch}.zip"
         # 解压 zip 文件到目标路径
         shutil.unpack_archive(embed_python_zip_path, embed_python_install_path, "zip")
         # 修改 install_path / "python/python313._pth" 文件, 添加一行 "import site" 以及"..\agent"

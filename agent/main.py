@@ -15,8 +15,6 @@ PYPROJECT_TOML_FILEPATH = PROJECT_ROOT / "pyproject.toml"
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from agent.utils import print_info, print_error
-
 
 # 计算 pyproject.toml 的 hash 值，用于判断依赖是否变更
 def calculate_file_hash(file_path: Path) -> str:
@@ -31,11 +29,10 @@ def calculate_file_hash(file_path: Path) -> str:
 
 def check_req_ready() -> bool:
     """通过尝试 import maa 来检查依赖是否安装完成"""
+    from agent.utils import print_error, print_info
+
     try:
-        import maa  # noqa: F401
-
-        _ = maa
-
+        importlib.import_module("maa")
         print_info("maa imported successfully")
         return True
     except ImportError:
@@ -45,6 +42,8 @@ def check_req_ready() -> bool:
 
 def init_python_env():
     """离线安装 pip, setuptools, wheel 以及项目依赖"""
+    from agent.utils import print_info
+
     # 判断依赖是否有变更
     hash_file_path = PROJECT_ROOT / ".pyproject_hash"
     current_hash = calculate_file_hash(PYPROJECT_TOML_FILEPATH)
@@ -62,32 +61,26 @@ def init_python_env():
         with hash_file_path.open("w") as f:
             f.write(current_hash)
 
-    print_info(f"===== 开始安装/更新 Python 依赖 =====")
+    print_info("===== 开始安装/更新 Python 依赖 =====")
 
     # 检查 python 文件夹和可执行文件
     embed_python_path = PROJECT_ROOT / "python"
     if not embed_python_path.exists():
         print_info("请先运行 install.py 脚本安装 Python 运行环境")
-        print_info(
-            "Please run install.py script to install Python runtime environment first."
-        )
+        print_info("Please run install.py script to install Python runtime environment first.")
         sys.exit(1)
 
     python_executable = embed_python_path / "python.exe"
     if not python_executable.exists():
         print_info("无法找到 Python 可执行文件，请检查 python 文件夹是否正确")
-        print_info(
-            "Cannot find Python executable, please check if the python folder is correct."
-        )
+        print_info("Cannot find Python executable, please check if the python folder is correct.")
         sys.exit(1)
 
     # 检查 pip 安装脚本
     get_pip_script = PROJECT_ROOT / "deps" / "get-pip.py"
     if not get_pip_script.exists():
         print_info("无法找到 get-pip.py，请检查 deps 文件夹是否正确")
-        print_info(
-            "Cannot find get-pip.py, please check if the deps folder is correct."
-        )
+        print_info("Cannot find get-pip.py, please check if the deps folder is correct.")
         sys.exit(1)
 
     # 安装 pip
