@@ -4,7 +4,8 @@ sidebar_label: Pipeline 参考
 
 # Pipeline 参考手册
 
-本文面向本项目开发者，列出常用 Pipeline 配置和项目内可复用节点，不替代完整协议。项目依赖 MaaFramework 5.12.3；字段与执行语义以[对应版本的任务流水线协议](https://github.com/MaaXYZ/MaaFramework/blob/v5.12.3/docs/zh_cn/3.1-任务流水线协议.md)及实际安装的 API 为准。仓库 `MaaFWDocs/` 保留了较早版本的文档，其中旧字段不能直接作为当前版本的配置依据。
+本文列出常用 Pipeline 配置和项目内可复用节点。查阅字段和执行语义时，先确认目标环境的 MaaFramework 版本，再到 [MaaFramework 官方仓库](https://github.com/MaaXYZ/MaaFramework/tags) 选择对应标签，查看 `docs/zh_cn/3.1-任务流水线协议.md` 和相关源码。
+有本地框架仓库时，可在该仓库运行 `git show <标签>:docs/zh_cn/3.1-任务流水线协议.md`，无需切换分支。
 
 ---
 

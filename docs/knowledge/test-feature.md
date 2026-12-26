@@ -91,7 +91,7 @@ uv run scripts/check_resource.py assets/resource/base
 
 ### 本地与 CI 的区别
 
-本地 `uv run` 使用项目环境，`pyproject.toml` 固定 `maafw==5.12.3`，依赖由 `uv.lock` 管理。
+本地 `uv run` 使用项目环境，`maafw` 的版本由 `pyproject.toml` 指定并记录在 `uv.lock` 中。
 
 当前 `.github/workflows/check.yml` 在 `macos-latest` 上执行 `python -m pip install --upgrade maafw --pre`，再用该 Python 运行资源检查；虽然安装了 uv，但没有通过 `uv sync` 使用项目锁定环境。因此 CI 可能使用不同的 MaaFramework 版本，其结果不能视为本地锁定版本或 Windows 模拟器运行结果。
 

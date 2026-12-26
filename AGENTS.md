@@ -2,9 +2,18 @@
 
 ## Project Overview
 
-MaaStarResonance 使用 MaaFramework 为星痕共鸣提供图像识别自动化，当前面向 Windows 上的 MuMu 模拟器，界面由 MFAAvalonia 提供。Docusaurus/React 仅用于文档站。
+MaaStarResonance uses MaaFramework for image-based automation in 星痕共鸣. The Windows desktop client uses MFAAvalonia with MuMu over ADB. Android packages use MaaFwApp. Docusaurus and React are for the documentation site only.
 
-使用简体中文交流。涉及 MaaFW 协议时，先阅读 `MaaFWDocs/` 的相关章节；同一会话不重复通读。部分本地框架文档仍描述旧版本，新增代码应结合锁定的 MaaFW 版本和现有实现判断。
+Communicate in Simplified Chinese.
+
+## Reference Sources
+
+- Prefer a local [MaaFramework](https://github.com/MaaXYZ/MaaFramework) checkout. Read docs and source at the target build's tag with `git -C <checkout> show <tag>:<path>` without switching branches. If the checkout or tag is missing, use that tag on GitHub, not a stale local snapshot or the default branch.
+- Under `docs/zh_cn/` in MaaFramework, see section 3.1 for Pipeline and 3.3 for Project Interface V2 (`assets/interface.json`). The framework release, PI specification revision and `interface_version` are separate. Check client support before using a new field.
+- For desktop behavior, check [MFAAvalonia](https://github.com/MaaXYZ/MFAAvalonia) at the tag in `.github/workflows/install.yml`. CI overrides the native runtime; local packaging uses `scripts/build_all_platforms.py`. Check the runtime actually shipped, not just the GUI's upstream dependency. For Android, use the revisions in `android/build-config.json`.
+- Use [M9A](https://github.com/MAA1999/M9A) as a community example for resource layout, Agent setup and package checks, not as a protocol specification.
+- In a shared workspace, optionally consult `../.agents/docs/README.md` to locate relevant references (e.g. `Auto/` for game interactions and OCR). A standalone checkout needs no parent configuration or sibling repositories. Treat external checkouts as read-only unless explicitly authorized.
+- When planning a release or changing framework-dependent behavior, compare the pins with [upstream releases](https://github.com/MaaXYZ/MaaFramework/releases), including pre-releases. If behind, assess migration requirements and compatibility across Pipeline, Python Agent, desktop and Android before recommending an upgrade. Do not silently change pins or treat upstream support as a verified project result.
 
 ## Architecture & Data Flow
 
