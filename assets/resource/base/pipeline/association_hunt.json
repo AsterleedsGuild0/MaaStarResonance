@@ -65,7 +65,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["进入副本的确认按钮.png"],
-                "roi": [1127, 644, 56, 27]
+                "roi": [1124, 646, 64, 36]
             }
         },
         "action": "Click",
@@ -81,7 +81,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["副本退出按钮.png"],
-                "roi": [192, 21, 32, 33],
+                "roi": [185, 17, 38, 43],
                 "green_mask": true
             }
         },
