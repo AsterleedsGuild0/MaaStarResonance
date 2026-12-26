@@ -622,12 +622,12 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     ap.add_argument(
         "--maafw-version",
         dest="maafw_version",
-        help="指定 MaaFramework 版本标签；默认 v6.0.0-beta.3（可用 MAAFW_VERSION 覆盖）",
+        help="指定 MaaFramework 版本标签；默认 v6.1.0-rc.1（可用 MAAFW_VERSION 覆盖）",
     )
     ap.add_argument(
         "--mfaa-version",
         dest="mfaa_version",
-        help="指定 MFAAvalonia 版本标签；默认 v2.16.6（可用 MFAA_VERSION 覆盖）",
+        help="指定 MFAAvalonia 版本标签；默认 v2.17.0-beta.1（可用 MFAA_VERSION 覆盖）",
     )
     ap.add_argument(
         "--skip-deps",
@@ -695,10 +695,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # 预先获取上游 release 信息（减少重复请求与下载）
     log_section("获取上游依赖 release 信息（用于缓存）")
     selected_maafw_version = (
-        args.maafw_version or os.environ.get("MAAFW_VERSION") or "v6.0.0-beta.3"
+        args.maafw_version or os.environ.get("MAAFW_VERSION") or "v6.1.0-rc.1"
     )
     selected_mfaa_version = (
-        args.mfaa_version or os.environ.get("MFAA_VERSION") or "v2.16.6"
+        args.mfaa_version or os.environ.get("MFAA_VERSION") or "v2.17.0-beta.1"
     )
     info(f"使用指定的 MaaFramework 版本: {selected_maafw_version}")
     info(f"使用指定的 MFAAvalonia 版本: {selected_mfaa_version}")

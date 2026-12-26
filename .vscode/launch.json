@@ -78,9 +78,9 @@
                 "--only-arch",
                 "x86_64",
                 "--maafw-version",
-                "v6.0.0-beta.3",
+                "v6.1.0-rc.1",
                 "--mfaa-version",
-                "v2.16.6"
+                "v2.17.0-beta.1"
             ]
         },
         {
@@ -90,8 +90,8 @@
             "program": "${workspaceFolder}/scripts/build_all_platforms.py",
             "console": "integratedTerminal",
             "env": {
-                "MAAFW_VERSION": "v6.0.0-beta.3",
-                "MFAA_VERSION": "v2.16.6",
+                "MAAFW_VERSION": "v6.1.0-rc.1",
+                "MFAA_VERSION": "v2.17.0-beta.1",
                 "GITHUB_TOKEN": "${env:GITHUB_TOKEN}"
             },
             "args": [

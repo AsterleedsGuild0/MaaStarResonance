@@ -39,8 +39,8 @@ permissions:
   contents: read
 
 env:
-  MAA_FRAMEWORK_VERSION: "v6.0.0-beta.3"
-  MFAA_VERSION: "v2.16.6"
+  MAA_FRAMEWORK_VERSION: "v6.1.0-rc.1"
+  MFAA_VERSION: "v2.17.0-beta.1"
 
 jobs:
   meta:

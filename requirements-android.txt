@@ -1,4 +1,4 @@
-maafw==6.0.0b3
+maafw==6.1.0rc1
 loguru==0.7.3
 rapidfuzz==3.14.3
 toml==0.10.2
