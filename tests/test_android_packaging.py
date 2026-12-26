@@ -29,7 +29,7 @@ class AndroidPackagingTests(unittest.TestCase):
             "pyproject.toml",
             '[project]\nversion = "0.12.0"\ndependencies = ' + json.dumps([f"maafw=={self.config['maafw']}"]),
         )
-        self.write("requirements-android.txt", f"maafw=={self.config['maafw']}\n")
+        self.write("android/requirements.txt", f"maafw=={self.config['maafw']}\n")
         self.interface = {
             "interface_version": 2,
             "github": "https://example.com/a//b",
@@ -95,7 +95,7 @@ class AndroidPackagingTests(unittest.TestCase):
         self.assertEqual(previous.read_text(), "previous-build")
 
     def test_framework_mismatch_fails_before_packaging(self):
-        self.write("requirements-android.txt", "maafw==5.12.3\n")
+        self.write("android/requirements.txt", "maafw==5.12.3\n")
         with self.assertRaisesRegex(ValueError, "pins disagree"):
             prepare_payload(self.project, self.root / "prepared", "x86_64", "0.12.0", 1)
 

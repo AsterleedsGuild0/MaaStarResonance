@@ -11,7 +11,7 @@
 - 支持本地昵称映射配置文件
 
 用户名获取策略(优先级从高到低):
-1. 本地昵称映射: 从 .vscode/git-nickname-username.json 读取预定义映射
+1. 本地昵称映射: 从 .github/changelog/git-nickname-username.json 读取预定义映射
 2. GitHub 邮箱格式提取: {id}+{username}@users.noreply.github.com -> username (自动)
 3. GitHub API 查询: 使用 GITHUB_TOKEN 查询邮箱对应的用户名 (自动,推荐在 CI/CD 中使用)
 4. 昵称回退: 使用原始 git 提交中的昵称 (当无法通过上述方式识别时)
@@ -26,7 +26,7 @@
     GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }} python scripts/generate_changelog.py -o CHANGELOG.md
 
     # 指定昵称映射文件
-    python scripts/generate_changelog.py --nickname-map .vscode/git-nickname-username.json
+    python scripts/generate_changelog.py --nickname-map .github/changelog/git-nickname-username.json
 """
 
 import json
@@ -48,9 +48,9 @@ from urllib.request import Request, urlopen
 # 常量定义
 # ============================================================================
 
-# 默认昵称映射文件路径（相对于仓库根目录）
-DEFAULT_NICKNAME_MAP_PATH = ".vscode/git-nickname-username.json"
-DEFAULT_PR_AUTHOR_CACHE_PATH = ".vscode/changelog-pr-authors.json"
+# 发版数据相对于目标仓库根目录解析，命令行可分别覆盖。
+DEFAULT_NICKNAME_MAP_PATH = ".github/changelog/git-nickname-username.json"
+DEFAULT_PR_AUTHOR_CACHE_PATH = ".github/changelog/changelog-pr-authors.json"
 
 # 约定式提交正则: type[emoji](scope): message
 CONVENTIONAL_COMMIT_PATTERN = re.compile(

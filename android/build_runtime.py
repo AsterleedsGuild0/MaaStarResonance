@@ -68,10 +68,11 @@ def verify_pure_wheel(path: Path, version: str) -> None:
 
 def build_runtime(abi: str, app_root: Path, output: Path) -> None:
     """调用固定外壳的 Android wheel 安装器，不经过 P4A 或宿主依赖解析。"""
-    from android.prepare import load_config, read_requirements
+    from android.prepare import REQUIREMENTS_PATH, load_config, read_requirements
 
     config = load_config()
-    requirements = read_requirements(PROJECT_ROOT / "requirements-android.txt")
+    requirements_path = PROJECT_ROOT / REQUIREMENTS_PATH
+    requirements = read_requirements(requirements_path)
     core = config["agentCore"]
     downloads = output / "downloads" / core["tag"]
     downloads.mkdir(parents=True, exist_ok=True)
@@ -127,7 +128,7 @@ def build_runtime(abi: str, app_root: Path, output: Path) -> None:
             "--out",
             str((output / "agent-dist").resolve()),
             "--requirements",
-            str(PROJECT_ROOT / "requirements-android.txt"),
+            str(requirements_path),
             "--no-deps",
             "--work",
             str((output / "runtime-cache").resolve()),

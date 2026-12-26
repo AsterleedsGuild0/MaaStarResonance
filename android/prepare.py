@@ -17,6 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 
+REQUIREMENTS_PATH = Path("android/requirements.txt")
 ABIS = ("arm64-v8a", "x86_64")
 START_NODE = "Android启动星痕共鸣"
 
@@ -59,7 +60,7 @@ def read_requirements(path: Path) -> dict[str, str]:
 def load_config(project: Path = PROJECT_ROOT) -> dict[str, Any]:
     """检查桌面、Android 与 Agent Core 使用完全相同的框架版本。"""
     config = json.loads((project / "android/build-config.json").read_text(encoding="utf-8"))
-    requirements = read_requirements(project / "requirements-android.txt")
+    requirements = read_requirements(project / REQUIREMENTS_PATH)
     desktop = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
     pinned = config["maafw"]
     if requirements.get("maafw") != pinned or f"maafw=={pinned}" not in desktop["project"]["dependencies"]:

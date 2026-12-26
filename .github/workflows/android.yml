@@ -100,7 +100,7 @@ jobs:
           path: |
             android/.build/downloads
             android/.build/wheels
-          key: android-runtime-${{ matrix.abi }}-${{ hashFiles('android/build-config.json', 'android/build_runtime.py', 'requirements-android.txt') }}
+          key: android-runtime-${{ matrix.abi }}-${{ hashFiles('android/build-config.json', 'android/build_runtime.py', 'android/requirements.txt') }}
 
       - name: Assemble Android Python runtime
         run: python android/build_runtime.py --abi "${{ matrix.abi }}"

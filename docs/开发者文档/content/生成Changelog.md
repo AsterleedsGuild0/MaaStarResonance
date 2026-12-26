@@ -2,7 +2,7 @@
 title: 生成 Changelog
 sidebar_label: 生成 Changelog
 sidebar_position: 6
-description: 使用 Python 脚本或 git-cliff 生成项目变更日志
+description: 使用项目的 Python 脚本生成更新日志、维护作者映射与 PR 缓存
 keywords: 
   - Changelog
   - 变更日志
@@ -115,7 +115,7 @@ python .\scripts\generate_changelog.py --output .\CHANGELOG.md
 脚本按以下优先级获取 GitHub 用户名:
 
 1. **本地昵称映射** (最高优先级)
-   - 默认读取 `.vscode/git-nickname-username.json`
+   - 默认读取 `.github/changelog/git-nickname-username.json`，同目录的 `git-nickname-username.schema.json` 定义映射格式
    - 适合处理公开邮箱查不到、昵称与 GitHub 用户名不一致的情况
    - 例如:
 
@@ -136,7 +136,7 @@ python .\scripts\generate_changelog.py --output .\CHANGELOG.md
    - 当用户用公开邮箱(如 `outlook.com`, `gmail.com` 等)时通过 API 查询
    - 使用 `GITHUB_TOKEN` 环境变量 (GitHub Actions 自动提供,本地可自行配置)
    - 脚本会查询邮箱对应的 GitHub 账户名
-   - PR 提交作者信息会缓存到 `.vscode/changelog-pr-authors.json`
+   - PR 提交作者信息会缓存到 `.github/changelog/changelog-pr-authors.json`
 
 3. **昵称回退** (无法识别时)
    - 当无法通过上述方式识别时,使用原始 git 提交中的昵称
@@ -237,71 +237,13 @@ def _filter_squash_commits(self, commits):
     pass
 ```
 
-### CI 集成
+## CI 集成
 
-在 GitHub Actions 中自动生成，脚本会自动使用 `GITHUB_TOKEN`生成完成CHNAGELOG，无需手动操作:
+`.github/workflows/install.yml` 的 `changelog` 任务检出完整 Git 历史，向 `scripts/generate_changelog.py` 传入 `GITHUB_TOKEN`。脚本使用 `--latest` 生成当前版本的 Release 正文。
 
-**生成 Release Body (最新版本):**
+只有推送 `v*` 标签触发发布时，工作流才会再生成完整的 `CHANGELOG.md`，将它与 `.github/changelog/changelog-pr-authors.json` 的变更一起提交到默认分支。没有差异时不创建提交。手工维护的昵称映射不在自动回写范围内。
 
-```yaml
-changelog:
-  name: Generate changelog
-  runs-on: ubuntu-latest
-  outputs:
-    release_body: ${{ steps.generate-changelog.outputs.content }}
-  steps:
-    - name: Checkout
-      uses: actions/checkout@v6
-      with:
-        fetch-depth: 0
-
-    - name: Setup Python
-      uses: actions/setup-python@v6
-      with:
-        python-version: '3.13'
-
-    - name: Generate changelog with Python script
-      id: generate-changelog
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        # 生成最新版本的 changelog
-        python scripts/generate_changelog.py --latest > CHANGES.md
-        
-        # 将内容输出到 GitHub Actions output
-        {
-          echo 'content<<EOF'
-          cat CHANGES.md
-          echo EOF
-        } >> "$GITHUB_OUTPUT"
-        
-        echo "✅ Changelog 已生成"
-```
-
-**生成完整 CHANGELOG.md:**
-
-```yaml
-- name: Generate full CHANGELOG
-  env:
-    GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  run: |
-    python scripts/generate_changelog.py -o CHANGELOG.md
-    
-- name: Commit changelog
-  run: |
-    git add CHANGELOG.md
-    git config --local user.email "action@github.com"
-    git config --local user.name "GitHub Action"
-    git commit -m "docs📚: 更新 CHANGELOG" || echo "No changes to commit"
-```
-
-**关键点:**
-
-- `GITHUB_TOKEN` 会被 GitHub Actions 自动设置,脚本无需任何特殊配置
-- 脚本会自动用 token 查询公开邮箱对应的 GitHub 用户名
-- 生成的 changelog 中的 `@提及` 会被正确链接到对应用户
-- 使用 `--latest` 参数生成最新版本（适用于 Release Body）
-- 不带参数或使用 `-o` 生成完整的 `CHANGELOG.md` 文件
+本地使用 `--repo` 指定目标仓库时，默认从该仓库的 `.github/changelog/` 读取数据。要试生成而不改写共享缓存，用 `--pr-author-cache` 指向单独的缓存文件，并用 `--output` 指定输出路径。`--nickname-map` 可指定其他昵称映射。
 
 ---
 
@@ -312,7 +254,7 @@ changelog:
 A: 脚本有以下几种方式可以识别 `233` 用户的真实 GitHub 用户名:
 
 1. **优先在本地昵称映射里显式指定**
-   - 在 `.vscode/git-nickname-username.json` 中添加:
+   - 在 `.github/changelog/git-nickname-username.json` 中添加:
 
 ```json
 {

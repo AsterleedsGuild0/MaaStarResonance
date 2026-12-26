@@ -40,6 +40,9 @@ flowchart LR
 | `assets/resource/base/` | `pipeline/` 是流程源文件，`image/` 是识别模板，`model/ocr/` 是模型；不要改打包副本代替源文件。 |
 | `docs/`、`src/`、`static/` | 中文文档、文档站 React 页面/CSS、站点静态资源；Python 核心不在 `src/`。 |
 | `scripts/`、`.github/workflows/` | 环境初始化、资源检查、打包与 CI。脚本可能下载、覆盖或清理文件，不是通用的只读检查入口。 |
+| `android/` | MaaFwApp build scripts, patches, `build-config.json` and Android-only `requirements.txt`. Keep the framework pin aligned with `pyproject.toml`. |
+| `.github/changelog/` | Release author mappings, their schema and the tracked PR author cache. The release workflow writes the cache back with `CHANGELOG.md`. |
+| `.vscode/` | Editor settings, extension recommendations and debug profiles only. Build and release scripts must not depend on this directory. |
 
 `deps/`、`MFA/` 是外部 SDK/UI，`install/` 是装配目录，根 `resource/` 保存 wheels、嵌入式 Python 等打包依赖。
 `releases/` 是本地产物和缓存，非构建任务不扫描；`stash/` 是临时资料，除非明确指定，不读取。

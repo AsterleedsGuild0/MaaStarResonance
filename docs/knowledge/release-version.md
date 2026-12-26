@@ -28,7 +28,7 @@ sidebar_label: 版本更新与发布
 | --- | --- |
 | Python Agent | `pyproject.toml`、`uv.lock` 和[本地实际加载的原生库](./test-feature.md#本地与-ci-的区别) |
 | Windows | `.github/workflows/install.yml` 的 `MAA_FRAMEWORK_VERSION` 同时决定 SDK 下载和 MFAAvalonia 的 `Maa.Framework.Runtimes` 版本；另核对 `MFAA_VERSION` 对目标版本的支持 |
-| Android | `android/build-config.json` 的 `maafw`、MaaFwApp 提交、Agent Core 标签和两个 ABI 的摘要；同时核对 `requirements-android.txt` |
+| Android | `android/build-config.json` 的 `maafw`、MaaFwApp 提交、Agent Core 标签和两个 ABI 的摘要；同时核对 `android/requirements.txt` |
 
 升级时使用对应标签的协议文档，分别验证客户端连接、Agent 回调和受影响任务。若暂缓升级，记录不兼容点和重新评估条件。
 
@@ -59,7 +59,7 @@ git push --atomic origin HEAD:<发布分支> refs/tags/vX.Y.Z
 
 1. 推送 `v*` tag 会触发 `.github/workflows/install.yml` 的构建、Release 和 Mirror酱流程。分支推送和 PR 受 `paths` 过滤，和手动触发一样不会发版。分支与 tag 同推时，按**完整提交 SHA、tag 和事件**找到 tag push 的 run；分支 run 中发布任务 skipped 不代表发版成功。
 2. 记录 run URL，用 `gh run watch <run-id> --exit-status` 等待完成。确认 Windows x64/ARM64、Android arm64/x64、更新说明、`release`、Mirror酱四平台上传和更新说明同步均成功。另查同一提交的 `check`：它按分支推送或 PR 的变更路径触发，不是由 tag 触发。失败时查看具体 job 日志，报告失败阶段，不反复推 tag 试错。
-3. 工作流可能自动回写 `CHANGELOG.md` 并在默认分支生成机器人提交；发版 tag 仍应指向原发版提交，不因此挪动 tag 或把机器人提交误认作本次构建的 SHA。
+3. 工作流可能将 `CHANGELOG.md` 和 `.github/changelog/changelog-pr-authors.json` 的变更回写到默认分支。发版 tag 仍应指向原发版提交，不因此挪动 tag 或把机器人提交误认作本次构建的 SHA。
 4. 全部工作流完成后，用 `gh release view <tag>` 或 Release 页面确认目标版本已发布、不是草稿、预发布标记符合预期、更新说明存在，并核对附件齐全：Windows `x86_64` / `aarch64` 各一份 ZIP，Android `arm64` / `x64` 各一份 APK 及对应 `.apk.sha256`。按目标 tag 核对，不只看 latest。
 5. 发布验证通过后，同步本地代码以拉取机器人回写的 Changelog 提交：确认本地当前位于机器人回写的默认分支（通常为 `main`），且工作区干净，再执行 `git pull --ff-only <远端> <默认分支>`。不在 tag 的 detached HEAD 上拉取，也不将默认分支合并进其他分支；若当前分支不符、存在未提交改动或无法快进，保留现场并报告未同步原因，禁止自动 stash、reset、强推或覆盖用户改动。同步本地分支不改变发版 tag 的指向。
 6. 报告发版 commit、tag、工作流链接及结论、Release 链接，以及本地分支同步结果（包括是否拉取到机器人提交）。助手到此完成发布流程；Release 文件的下载、安装和实际游戏功能验证交给用户，不把 CI/附件存在等同于实机验收通过。

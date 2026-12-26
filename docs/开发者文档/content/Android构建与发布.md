@@ -42,6 +42,7 @@ Windows x64/ARM64、Android arm64/x64 与更新说明生成必须全部成功，
 - `versionCode = 100000000 + install.run_number × 100 + run_attempt`，两个 ABI 相同；预留旧 Android 开发包的低位计数区间，后续统一使用 `install` 的运行序号。覆盖安装需保持同一包名、签名，并避免安装更旧构建；不要重置该工作流的运行序号。
 - 包名固定为 `io.github.asterleedsguild0.maastarresonance`，配置在 `android/build-config.json`；切换包名或证书不能按原包覆盖更新。
 - 外壳 revision、Agent Core 校验和、MaaFramework 和 SDK/NDK/CMake 版本均固定于 `android/build-config.json`。客户端与 Python Agent 当前均为 MaaFramework `v6.1.0-rc.1`。
+- Android 专用 Python 依赖固定在 `android/requirements.txt`，不用于同步桌面开发环境。准备资源时会核对其中的 `maafw` 与 `android/build-config.json`、根目录 `pyproject.toml` 是否一致。修改清单会改变两个 ABI 的运行库缓存键。
 - CI 在检出固定外壳后应用 `android/patches/0001-launcher-everybody-group.patch`，为启动器补齐 `everybody`（GID 9997）附加组，避免 Root 降为 shell 后无法遍历 Android 10 部分 sdcardfs 设备的外部存储。补丁不匹配时构建失败；升级外壳 revision 时需同步检查补丁。
 
 本地首次构建也需在固定外壳检出后、运行 Gradle 前，从本项目根目录执行一次：
