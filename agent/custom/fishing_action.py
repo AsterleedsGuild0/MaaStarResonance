@@ -477,7 +477,7 @@ class AutoFishingAction(CustomAction):
             )
             if not ocr_result or not ocr_result.hit:
                 logger.error(f"[任务准备] 购买{fish_equipment}失败，未识别到购买目标")
-                context.run_action("ESC")
+                context.tasker.controller.post_click(1240, 33).wait()
                 time.sleep(2)
                 return
 
@@ -499,7 +499,7 @@ class AutoFishingAction(CustomAction):
             logger.info(f"[任务准备] {type_str}购买完成，将退回钓鱼界面")
 
             # 3.6 购买完回到钓鱼界面
-            context.run_action("ESC")
+            context.tasker.controller.post_click(1240, 33).wait()
             time.sleep(2)
 
             # 3.7 再次检测和点击添加按钮
