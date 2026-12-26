@@ -276,6 +276,98 @@ jobs:
           name: MaaStarResonance-${{ matrix.platform }}-${{ matrix.arch }}
           path: "install"
 
+  desktop-preview:
+    # 独立于正式 install → release 链；手动选择 tag 也不生成预览工件。
+    if: ${{ needs.meta.outputs.is_release == 'false' && github.ref_type == 'branch' }}
+    needs: [meta, prepare-wheels]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        gui: [mfa, mxu]
+        arch: [x86_64, aarch64]
+        include:
+          - arch: x86_64
+            rid: win-x64
+            embed: amd64
+          - arch: aarch64
+            rid: win-arm64
+            embed: arm64
+    env:
+      PYTHONUTF8: "1"
+      TAG: ${{ needs.meta.outputs.tag }}
+      GUI: ${{ matrix.gui }}
+      TARGET_ARCH: ${{ matrix.arch }}
+      PREVIEW: preview-${{ matrix.gui }}-win-${{ matrix.arch }}-${{ needs.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheels-${{ matrix.rid }}
+          path: resource/wheels/${{ matrix.rid }}
+
+      - name: Prepare embedded Python and build preview ZIP
+        shell: bash
+        run: |
+          # Windows 宿主需要时区数据写入构建信息，不安装目标架构的原生 wheel。
+          python -m pip install --no-index --find-links "resource/wheels/${{ matrix.rid }}" tzdata
+          mkdir -p resource/embeddable_python_zip
+          curl -fL -o "resource/embeddable_python_zip/python-3.13.7-embed-$TARGET_ARCH.zip" \
+            "https://www.python.org/ftp/python/3.13.7/python-3.13.7-embed-${{ matrix.embed }}.zip"
+          curl -fL -o resource/get-pip.py https://bootstrap.pypa.io/get-pip.py
+          python scripts/build_all_platforms.py --tag "$TAG" --only-os win --only-arch "$TARGET_ARCH" --gui "$GUI"
+
+      - name: Verify final ZIP and record validation level
+        shell: pwsh
+        run: |
+          $base = "releases/$env:TAG/$env:PREVIEW"
+          $meta = Get-Content -Raw -LiteralPath "$base.json" | ConvertFrom-Json -AsHashtable
+          $item = $meta.artifacts[0]
+          $hash = (Get-FileHash -LiteralPath "$base.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($meta.tag -cne $env:TAG -or $meta.gui -cne $env:GUI -or
+              !$meta.git.short_sha -or !$env:GITHUB_SHA.StartsWith($meta.git.short_sha) -or
+              $meta.artifacts.Count -ne 1 -or $item.file -cne "$env:PREVIEW.zip" -or
+              $item.os -cne "win" -or $item.arch -cne $env:TARGET_ARCH -or
+              $item.sha256 -cne $hash -or
+              (Get-Content -Raw -LiteralPath "$base.sha256").Trim() -cne "$hash  $env:PREVIEW.zip") {
+            throw "Preview identity or SHA256 mismatch: $env:PREVIEW"
+          }
+
+          $root = Join-Path $env:RUNNER_TEMP $env:PREVIEW
+          [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath "$base.zip").Path, $root)
+          $pi = Get-Content -Raw -LiteralPath "$root/interface.json" | ConvertFrom-Json
+          if ($pi.version -cne $env:TAG) { throw "Unexpected package version: $($pi.version)" }
+
+          $check = @("scripts/check_desktop_package.py", $root, "--gui", $env:GUI, "--arch", $env:TARGET_ARCH)
+          $level = "static"
+          if ($env:TARGET_ARCH -eq "x86_64") {
+            # x64 必须运行验证，不能在 runner 不匹配时降级为静态通过。
+            $check += "--runtime"
+            $level = "runtime"
+          }
+          python @check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $meta.git.sha = $env:GITHUB_SHA
+          $meta.validation = @{ level = $level; runner_arch = $env:RUNNER_ARCH }
+          $meta | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$base.json" -Encoding utf8
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.PREVIEW }}
+          path: |
+            releases/${{ env.TAG }}/${{ env.PREVIEW }}.zip
+            releases/${{ env.TAG }}/${{ env.PREVIEW }}.sha256
+            releases/${{ env.TAG }}/${{ env.PREVIEW }}.json
+          if-no-files-found: error
+          compression-level: 0
+
   changelog:
     name: Generate changelog
     runs-on: ubuntu-latest

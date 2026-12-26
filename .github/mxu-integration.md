@@ -172,9 +172,11 @@ ARM64 未执行 `--runtime`，需要对应架构的 Windows 环境。
 
 CI 当前只发布两种 Windows 架构的 MFA 和两种 Android APK。让维护者先下载可追溯的双客户端测试工件，不改变正式发版条件、权限和附件集合。
 
-- [ ] 同一提交按架构准备 B 的离线输入，按 GUI 隔离装配目录，复用 C 的入口。x64 可先接通；ARM64 只在具备对应输入后启用，运行验证须匹配 runner 架构。
-- [ ] 对最终压缩包重新解压并运行 E。必需检查失败不能上传为合格工件；记录提交、平台、架构、客户端、版本、摘要和验证层级。
-- [ ] 用工作流检查和样例附件清单证明测试工件不进入 Release、Mirror酱或更新日志回写。获授权后以非发版事件验证实际工件；未运行远端 CI 时明确标注，禁止推 tag 试验。
+- [x] `install.yml` 的 `desktop-preview` 仅在非发布分支上下文运行。MFA 和 MXU 按架构取回同一提交的 wheels，各自在独立 runner 用 C 的 `--gui` 入口装配。
+- [x] 复核最终 ZIP 的提交、文件名、架构、版本和 SHA-256，重新解压后运行 E。x64 必须通过 `--runtime`，ARM64 在 x64 runner 上只做静态检查。失败不上传。
+- [x] 工作流与样例附件清单已离线核对。`preview-<gui>-win-<arch>-<tag>` 不进入正式附件集合，发布、Mirror酱和更新日志任务均不依赖预览任务。
+- [ ] 尚未运行远端 CI。获授权后用非发版事件核对四份 Actions 工件。每份应含同名 `.zip`、`.sha256` 和 `.json`；
+  核对 JSON 中的 `git.sha`、`validation.level` 和 `validation.runner_arch`。禁止推 tag 试验。
 
 ## G 在 MuMu 上对照验收两种客户端
 
