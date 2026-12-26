@@ -47,6 +47,22 @@ flowchart LR
 `deps/`、`MFA/` 是外部 SDK/UI，`install/` 是装配目录，根 `resource/` 保存 wheels、嵌入式 Python 等打包依赖。
 `releases/` 是本地产物和缓存，非构建任务不扫描；`stash/` 是临时资料，除非明确指定，不读取。
 
+## Parallel Development
+
+- The integration owner assigns a common base commit, one writer per shared contract or code region, and acceptance
+  criteria. Run independent work in isolated checkouts. Coordinate changes to PI names, Agent arguments, package paths
+  and workflow artifact names with their consumers first.
+- Never run concurrent desktop builds in one checkout: `scripts/build_all_platforms.py` rebuilds `releases/source_code`
+  and clears `releases/.build` across targets. `scripts/install.py` merges into `install/`. Share only immutable inputs.
+  Keep per-client configs and writable build outputs separate.
+- Reserve a MuMu instance and account before testing. Verify the ADB address and screenshot, use one controlling client
+  per instance, and never reset shared ADB to recover one test. Missing hardware blocks only checks that need it.
+- Return base and delivery commits, checks, artifact locations and unverified cases. The integration owner coordinates
+  independent review, integration and joint checks on the same revision. Local success does not authorize publication
+  or changes to update channels.
+- For Windows dual-client work, see the [MXU issue set](.github/mxu-integration.md) for ownership and proposed
+  interfaces. It describes planned work, not current CLI support.
+
 ## Development Commands
 
 从仓库根目录执行；SDK、子模块和 OCR 准备见[快速开始](docs/开发者文档/content/快速开始.md)。
