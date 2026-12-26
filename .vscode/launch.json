@@ -41,7 +41,7 @@
             "program": "${workspaceFolder}/agent/main.py",
             "console": "integratedTerminal",
             "args": [
-                "2cf5e50c-25ea-4c76-8a0d-d08ad60ece4d"
+                "${input:agentIpcId}"
             ]
         },
         {
@@ -100,6 +100,13 @@
                 "--only-arch",
                 "x86_64"
             ]
+        }
+    ],
+    "inputs": [
+        {
+            "id": "agentIpcId",
+            "type": "promptString",
+            "description": "输入当前调试客户端提供的 Agent IPC 连接标识"
         }
     ]
 }

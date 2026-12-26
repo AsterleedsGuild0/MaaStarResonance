@@ -142,7 +142,7 @@ MaaDebugger 是可脱离 VSCode 使用的独立调试工具，但不在本项目
 3. 结合界面、框架日志和 Agent 日志观察识别、动作与流程结果。
 4. 修改了共享节点或自定义扩展时，补测使用它们的相关任务。
 
-`.vscode/launch.json` 提供了“启动agent”调试配置，但启动 Agent 不等于启动完整任务。其连接标识必须与当前宿主会话匹配，不能把示例参数当成通用启动参数。普通端到端验收优先沿用 MFAAvalonia 的宿主启动流程。
+VS Code 的“启动agent”调试配置会提示输入当前客户端提供的 IPC 连接标识。它只启动 Agent，不启动完整任务。没有对应的调试会话时，应让 MFAAvalonia 启动 Agent。
 
 ### 验证要点
 
@@ -161,6 +161,8 @@ MaaDebugger 是可脱离 VSCode 使用的独立调试工具，但不在本项目
 ## 方式五：脚本化测试
 
 ### Android 打包单元测试
+
+VS Code 的测试视图使用 `unittest`，从 `tests/` 发现 `test_*.py`。要从命令行只运行 Android 打包测试，在仓库根目录执行：
 
 ```bash
 uv run --locked python -m unittest discover -s tests -p test_android_packaging.py -v
