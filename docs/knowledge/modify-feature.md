@@ -105,7 +105,7 @@ sidebar_label: 修改功能
 }
 ```
 
-**提示**：如果该按钮有对应的识别节点，建议使用 `"target": true` 自动点击识别到的位置，而不是固定坐标。
+**提示**：识别和点击在同一节点时，可用 `"target": true` 点击本次识别框。分属不同节点时，`true` 不会自动引用上个节点；可用 `"target": "检测抛竿按钮"` 引用已命中的节点。若从 Python 调用 `run_action` 且 `target` 为 `true`，需显式传入识别框，见[基本模板](./add-feature.md#基本模板)。
 
 ### 场景 4: 修改 CustomAction 逻辑
 
@@ -135,7 +135,7 @@ max_tension = 90  # 提高张力阈值
 
 - 不要修改 custom_action 注册名称，否则 pipeline JSON 也要同步改
 - 不要修改 `run()` 方法的参数签名
-- 保持返回值语义：`True` 成功，`False` 失败
+- 保持返回值语义：`True` 成功，`False` 失败。调用 `run_action` 时检查 `action is not None and action.success`；调用 `run_task` 时检查 `task is not None and task.status.succeeded`。不要在子步骤失败后只记日志却返回成功。
 - 修改后检查是否影响了其他调用该方法的地方
 
 ### 场景 5: 添加新的用户选项
@@ -240,9 +240,9 @@ my_param = get_my_new_param(context)
 
 **注意**：
 
-- `entry` 字段值必须与 pipeline JSON 中的节点 key 一致，修改 entry 时必须同步修改 pipeline
-- `name` 字段是用户看到的显示名，可以自由修改
-- `option` 引用的选项名必须在 `option` 对象中存在
+- `entry` 指向已加载的 Pipeline 节点。切换到现有入口时不必改节点；重命名节点时要同步更新所有引用。
+- `name` 是任务 ID。只改显示文案时保留 `name`，修改 `label`。确需更改 ID 时，核对预设引用和客户端保存的任务配置。
+- `task[].option` 和 `cases[].option` 引用的键必须在顶层 `option` 中存在；改动 case 名称后同步核对 `default_case` 和预设。
 
 ---
 
@@ -297,6 +297,8 @@ my_param = get_my_new_param(context)
 
 ## 插件开发
 
+只加载可信插件。加载器把 `.pyz` 加入当前进程的 `sys.path`，导入入口模块并调用可用的 `start()`。插件和依赖与 Agent 共用解释器，没有沙箱隔离。
+
 ### 插件结构
 
 ```text
@@ -327,7 +329,7 @@ agent/plugins/
         "min_python_version": "3.11"
     },
     "exports": {
-        "MyApi": "my_module.MyApi"
+        "MyApi": "my_plugin_module.MyApi"
     }
 }
 ```
@@ -335,15 +337,13 @@ agent/plugins/
 ### 在代码中使用插件
 
 ```python
+from agent.logger import logger
 from agent.plugin_registry import PluginRegistry
 
 registry = PluginRegistry.get_instance()
 
 # 检查插件是否可用
 if registry.is_available("my_plugin"):
-    # 获取插件模块
-    module = registry.get_plugin("my_plugin")
-    
     # 获取插件导出的 API
     api = registry.get_api("my_plugin", "MyApi")
     if api:

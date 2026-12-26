@@ -124,7 +124,7 @@ Pipeline 可以独立完成识别和动作；只有内置节点不足以表达�
 "next": ["[JumpBack]从省电模式唤醒"]
 ```
 
-动作失败和候选识别超时使用 `on_error`，不能把第二个 `next` 候选当作错误分支。详见 [next 跳转规则](./pipeline-reference.md#next-跳转规则)。
+动作失败、候选识别超时或非空 `next` 中没有存在且启用的节点时，框架转入 `on_error`。第二个 `next` 候选不是错误分支。详见 [next 跳转规则](./pipeline-reference.md#next-跳转规则)。
 
 ### 完整示例：一个简单的采集功能
 
@@ -135,22 +135,6 @@ Pipeline 可以独立完成识别和动作；只有内置节点不足以表达�
             "type": "Custom",
             "param": {
                 "custom_action": "SimpleGathering"
-            }
-        }
-    },
-    "获取参数-采集方案": {
-        "action": "DoNothing",
-        "attach": {
-            "gather_type": "普通采集"
-        }
-    },
-    "检测采集按钮": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "template": ["采集/采集按钮.png"],
-                "roi": [500, 300, 100, 50],
-                "green_mask": true
             }
         }
     },
@@ -182,93 +166,64 @@ Pipeline 可以独立完成识别和动作；只有内置节点不足以表达�
 
 ### 基本模板
 
+下面用上节的 `SimpleGathering` 演示在回调中分别识别和执行动作。实际只需识别后点击时，直接把 `点击采集按钮` 作为 Pipeline 入口即可，不必引入 Python。示例中的模板图片需自行准备。
+
+新增子包需包含 `__init__.py`。`agent/module_loader.py` 会跳过以下划线开头的文件和目录。装饰器在模块导入时注册动作，注册名要和 `custom_action` 完全一致。
+
 ```python
 from maa.agent.agent_server import AgentServer
-from maa.context import Context, RecognitionDetail
+from maa.context import Context
 from maa.custom_action import CustomAction
 
 from agent.logger import logger
-from agent.utils.param_utils import CustomActionParam, CustomActionParamError
 
 
-@AgentServer.custom_action("MyFeature")
-class MyFeatureAction(CustomAction):
-    """我的新功能"""
-
-    def run(
-        self,
-        context: Context,
-        argv: CustomAction.RunArg,
-    ) -> bool:
-        """
-        功能描述
-
-        Args:
-            context: 控制器上下文
-            argv: 运行参数
-                - my_param: 参数说明
-
-        Returns:
-            执行结果：True / False
-        """
-        try:
-            # 1. 解析参数
-            params = CustomActionParam(argv.custom_action_param)
-            my_param = params.data.get("my_param", "default_value")
-
-            # 2. 截图
-            img = context.tasker.controller.post_screencap().wait().get()
-
-            # 3. 识别
-            result: RecognitionDetail | None = context.run_recognition(
-                "检测某按钮", img
-            )
-
-            if result and result.hit:
-                # 4. 执行动作
-                context.run_action("点击某按钮")
-                logger.info("操作成功")
-                return True
-            else:
-                logger.warning("未识别到目标")
-                return False
-
-        except CustomActionParamError as exc:
-            logger.error(f"参数错误: {exc}")
+@AgentServer.custom_action("SimpleGathering")
+class SimpleGatheringAction(CustomAction):
+    def run(self, context: Context, argv: CustomAction.RunArg) -> bool:
+        if context.tasker.stopping:
             return False
-        except Exception as exc:
-            logger.exception(f"执行失败: {exc}")
+
+        capture = context.tasker.controller.post_screencap().wait()
+        if not capture.succeeded:
+            logger.error("采集前截图失败")
             return False
+
+        node = "点击采集按钮"
+        result = context.run_recognition(node, capture.get())
+        if result is None or not result.hit or result.box is None:
+            logger.warning("未识别到采集按钮")
+            return False
+        if context.tasker.stopping:
+            return False
+
+        action = context.run_action(node, box=result.box)
+        return action is not None and action.success
 ```
 
 ### 常用 Context API
 
+- `run_recognition` 只做识别。没有详情与返回了详情但 `hit` 为假都不能当作命中。
+- `run_action` 不会重新识别，也不执行 `next`。动作依赖识别位置时传入 `box`。即使返回了 `ActionDetail`，仍要检查 `success`。点击成功只表示动作执行成功，业务结果还要看后续画面。
+- `run_task` 执行入口及其后继链。三个方法都支持 `pipeline_override`。下列片段分别展示调用方式，不是一组要连续执行的操作。
+- 控制器的 `wait()` 只等待作业结束。依赖操作结果时先检查 `succeeded`；截图的 `get()` 读取缓存图像，不能代替成功检查。
+
 ```python
-# 截图
-img = context.tasker.controller.post_screencap().wait().get()
-
-# 运行识别（返回 RecognitionDetail | None）
-result = context.run_recognition("节点名", img)
-
-# 运行识别（带 pipeline_override）
+# 在回调中使用已确认截图成功的 img
 result = context.run_recognition(
-    "通用文字识别", img,
+    "通用文字识别",
+    img,
     pipeline_override={
-        "通用文字识别": {"expected": "目标文字", "roi": [x, y, w, h]}
-    }
+        "通用文字识别": {
+            "recognition": {"param": {"expected": "目标文字", "roi": [x, y, w, h]}}
+        }
+    },
 )
 
-# 运行动作（运行 pipeline 中定义的 action 节点）
-context.run_action("动作节点名")
-
-# 运行任务（运行 pipeline 中定义的完整节点链）
-context.run_task(entry="入口节点名")
-
-# 运行任务（带 pipeline_override）
-context.run_task(
-    entry="节点名",
-    pipeline_override={"节点名": {"action": {"param": {...}}}}
-)
+# 从入口执行整条节点链；只执行动作则用上例的 run_action
+task = context.run_task(entry="入口节点名")
+if task is None or not task.status.succeeded:
+    return False
 
 # 直接控制
 context.tasker.controller.post_click(x, y).wait()           # 点击坐标
@@ -356,7 +311,9 @@ def get_id_list(context: Context) -> list[str]:
 | 第3个 | 默认值（节点不存在时的 fallback） |
 | 第4个 | 类型转换函数（`str`/`int`/`bool`），可省略（默认 `str`） |
 
-**`@attach_param_list` 专用于逗号分隔的列表参数**，自动做 `split(",")` 处理。
+`@attach_param` 在节点或键缺失时取默认值，再调用转换函数。使用 `bool` 时应传 JSON 布尔值 `false`，不要传字符串 `"false"`，后者在 Python 中会转为 `True`。
+
+`@attach_param_list` 默认按逗号拆分，第三个参数是分隔符，不是默认值。空输入返回空列表；不会自动去掉分隔符两侧的空格。
 
 ### 手动方式（仅用于动态节点名）
 
@@ -401,7 +358,7 @@ def get_fish_equipment(context: Context, type_str: str) -> str:
 }
 ```
 
-- `name`: 显示在 UI 上的任务名称
+- `name`: 任务唯一标识。可用 `label` 指定显示名；未设置时客户端显示 `name`
 - `entry`: 对应 pipeline JSON 中的节点 key
 - `description`: 任务描述（可选）
 - `option`: 引用的 option 名称列表（可选）
@@ -415,7 +372,7 @@ def get_fish_equipment(context: Context, type_str: str) -> str:
 ```json
 "我的选项1": {
     "type": "select",
-    "default_case": "默认值",
+    "default_case": "选项A",
     "description": "选项说明",
     "cases": [
         {

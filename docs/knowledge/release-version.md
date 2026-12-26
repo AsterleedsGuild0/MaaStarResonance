@@ -20,6 +20,18 @@ sidebar_label: 版本更新与发布
 
 不要全库替换旧版本：历史更新日志、文档示例和测试夹具不属于发版版本字段。`android/build-config.json` 固定的是框架、外壳和工具链，不随项目版本例行递增；只有另行升级这些依赖时才修改。Android 正式包的 `versionName` 来自 tag 去掉 `v`，`versionCode` 由 `install` 工作流生成，不手工改计数。Android 的签名、构建与排错详见 [Android 构建与发布](../开发者文档/content/Android构建与发布.md)。
 
+### 判断是否需要升级 MaaFramework
+
+发版前对照 [MaaFramework Releases](https://github.com/MaaXYZ/MaaFramework/releases) 检查上游新版本。项目落后时，先看中间版本的协议、Agent 通信和运行库变更，再决定是否随本次发版升级。区分正式版与预发布版；不要只改 Python 包，也不要把 CI 能加载资源当作两端兼容的证据。
+
+| 环境 | 升级时一起核对 |
+| --- | --- |
+| Python Agent | `pyproject.toml`、`uv.lock` 和[本地实际加载的原生库](./test-feature.md#本地与-ci-的区别) |
+| Windows | `.github/workflows/install.yml` 的 `MAA_FRAMEWORK_VERSION` 同时决定 SDK 下载和 MFAAvalonia 的 `Maa.Framework.Runtimes` 版本；另核对 `MFAA_VERSION` 对目标版本的支持 |
+| Android | `android/build-config.json` 的 `maafw`、MaaFwApp 提交、Agent Core 标签和两个 ABI 的摘要；同时核对 `requirements-android.txt` |
+
+升级时使用对应标签的协议文档，分别验证客户端连接、Agent 回调和受影响任务。若暂缓升级，记录不兼容点和重新评估条件。
+
 ## 2. 同步 Python 并更新文档站依赖
 
 1. 完成版本声明修改后运行 `uv sync`；它负责依赖同步，不等于无条件升级全部 Python 依赖。
@@ -45,8 +57,8 @@ git push --atomic origin HEAD:<发布分支> refs/tags/vX.Y.Z
 
 ## 4. 跟踪工作流与 Release
 
-1. 推送 `v*` tag 会自动触发 `.github/workflows/install.yml` 的正式构建、Release 和 Mirror酱流程；普通分支推送或 `workflow_dispatch` 只构建，不发版。分支与 tag 同推可能产生多个 run，必须按**完整提交 SHA、tag 和事件**区分，跟踪 tag push 的发版 run，不能把分支 run 中发布任务 skipped 当成发版成功。
-2. 记录对应 run URL，使用 `gh run watch <run-id> --exit-status` 等待完成；同时确认该提交触发的 `check`。检查 Windows x64/ARM64、Android arm64/x64、更新说明、`release`、Mirror酱四平台上传和更新说明同步全部完成且状态正常。失败时查看具体 job 日志，报告失败阶段，不反复推 tag 试错。
+1. 推送 `v*` tag 会触发 `.github/workflows/install.yml` 的构建、Release 和 Mirror酱流程。分支推送和 PR 受 `paths` 过滤，和手动触发一样不会发版。分支与 tag 同推时，按**完整提交 SHA、tag 和事件**找到 tag push 的 run；分支 run 中发布任务 skipped 不代表发版成功。
+2. 记录 run URL，用 `gh run watch <run-id> --exit-status` 等待完成。确认 Windows x64/ARM64、Android arm64/x64、更新说明、`release`、Mirror酱四平台上传和更新说明同步均成功。另查同一提交的 `check`：它按分支推送或 PR 的变更路径触发，不是由 tag 触发。失败时查看具体 job 日志，报告失败阶段，不反复推 tag 试错。
 3. 工作流可能自动回写 `CHANGELOG.md` 并在默认分支生成机器人提交；发版 tag 仍应指向原发版提交，不因此挪动 tag 或把机器人提交误认作本次构建的 SHA。
 4. 全部工作流完成后，用 `gh release view <tag>` 或 Release 页面确认目标版本已发布、不是草稿、预发布标记符合预期、更新说明存在，并核对附件齐全：Windows `x86_64` / `aarch64` 各一份 ZIP，Android `arm64` / `x64` 各一份 APK 及对应 `.apk.sha256`。按目标 tag 核对，不只看 latest。
 5. 发布验证通过后，同步本地代码以拉取机器人回写的 Changelog 提交：确认本地当前位于机器人回写的默认分支（通常为 `main`），且工作区干净，再执行 `git pull --ff-only <远端> <默认分支>`。不在 tag 的 detached HEAD 上拉取，也不将默认分支合并进其他分支；若当前分支不符、存在未提交改动或无法快进，保留现场并报告未同步原因，禁止自动 stash、reset、强推或覆盖用户改动。同步本地分支不改变发版 tag 的指向。

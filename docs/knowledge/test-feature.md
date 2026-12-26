@@ -17,9 +17,10 @@ sidebar_label: 测试与验收
 | **资源校验脚本** | 调用 MaaFramework 加载资源包 | 不导入 Python 自定义扩展，不启动任务 |
 | **文档构建** | Markdown/MDX、文档路由及构建期诊断 | 不测试游戏功能 |
 | **MaaDebugger** | 可选的独立调试工具 | 不在项目依赖中，需另行准备兼容版本 |
-| **手动运行验证** | 在 MFAAvalonia 和真实模拟器中验证任务 | 覆盖正常流程、停止与异常场景 |
+| **手动运行验证** | 在目标客户端和设备上验证任务 | 覆盖正常流程、停止与异常场景 |
+| **Android 打包单元测试** | 资源装配、运行库版本与架构、APK 校验 | 不构建完整 APK，也不在设备上运行任务 |
 
-当前没有正式的 pytest/unittest 测试套件、覆盖率门禁或 `npm test` 命令。不要将后文的手动验收和资源加载称为单元测试通过。
+项目没有覆盖率门禁或 `npm test` 命令。资源加载、打包单元测试和实机验收应分别记录结果。
 
 ---
 
@@ -75,10 +76,13 @@ sidebar_label: 测试与验收
 
 ```bash
 # 在仓库根目录同步锁定的项目环境
-uv sync
+uv sync --locked
+
+# 分别检查 Python 包和该解释器实际加载的原生库
+uv run --locked python -c "from importlib.metadata import version; from maa.library import Library; print(version('maafw'), Library.version(), Library.framework_libpath)"
 
 # 加载当前项目的基础资源包
-uv run scripts/check_resource.py assets/resource/base
+uv run --locked python scripts/check_resource.py assets/resource/base
 ```
 
 ### 校验内容
@@ -91,7 +95,11 @@ uv run scripts/check_resource.py assets/resource/base
 
 ### 本地与 CI 的区别
 
-本地 `uv run` 使用项目环境，`maafw` 的版本由 `pyproject.toml` 指定并记录在 `uv.lock` 中。
+`uv sync --locked` 按 `uv.lock` 同步项目环境。若锁文件与 `pyproject.toml` 不一致，命令会失败，不会改写锁文件。比较时注意版本写法：例如锁文件中的 `6.1.0rc1` 与包元数据和原生库报告的 `v6.1.0-rc.1` 是同一版本。
+
+该命令不会更新根目录的 `deps/`、桌面客户端或 Android 包。排查注册、连接或协议问题时，还要核对实际启动的解释器、客户端及其加载的原生库，不能用 `.venv` 的检查结果代替成品验证。
+
+单独验证 Python 注册时，在另一个进程中导入目标模块，检查导入异常和重复注册错误。不要在资源检查进程里混用 `AgentServer` 和 `Resource()`：Agent 服务端库不提供创建资源的接口。导入成功也不代表客户端已连接或能执行回调。
 
 当前 `.github/workflows/check.yml` 在 `macos-latest` 上执行 `python -m pip install --upgrade maafw --pre`，再用该 Python 运行资源检查；虽然安装了 uv，但没有通过 `uv sync` 使用项目锁定环境。因此 CI 可能使用不同的 MaaFramework 版本，其结果不能视为本地锁定版本或 Windows 模拟器运行结果。
 
@@ -118,9 +126,11 @@ MaaDebugger 是可脱离 VSCode 使用的独立调试工具，但不在本项目
 
 ## 方式四：手动运行验证（端到端测试）
 
+以下以 Windows 和 MuMu 为例。Android 的资源路径、权限、打包与设备验证另见 [Android 构建与发布](../开发者文档/content/Android构建与发布.md)。
+
 ### 前置条件
 
-1. 按 [快速开始](/docs/开发者文档/content/快速开始) 准备环境；本地 Python 依赖通过 `uv sync` 同步。
+1. 按 [快速开始](/docs/开发者文档/content/快速开始) 准备环境；本地 Python 依赖通过 `uv sync --locked` 同步。
 2. MuMu 模拟器和星痕共鸣已启动，ADB 连接正常，游戏处于待测任务要求的起始页面。
 3. 已准备能加载本次修改资源的 MFAAvalonia 运行环境；涉及 Python 自定义扩展时，也要确认宿主实际启动的是本次修改的 Agent，而非旧安装目录中的副本。
 4. 使用允许测试的账号，明确哪些操作可能消耗道具、货币或改变游戏状态。
@@ -148,19 +158,23 @@ MaaDebugger 是可脱离 VSCode 使用的独立调试工具，但不在本项目
 
 ---
 
-## 方式五：脚本化测试（可行性分析）
+## 方式五：脚本化测试
 
-### 当前状态
+### Android 打包单元测试
 
-项目目前没有正式的 pytest/unittest 测试套件、coverage gate 或 `npm test`。资源检查、pre-commit hook 和文档构建是现有可执行检查，不包含 Python 业务逻辑的自动化断言。
+```bash
+uv run --locked python -m unittest discover -s tests -p test_android_packaging.py -v
+```
 
-### 可行的脚本化测试
+`.github/workflows/android.yml` 在准备 Android 资源前运行同一组测试。用例包括桌面资源不被改写、缺少 OCR 时保留原有产物、框架版本不一致、错误 ABI 以及签名和版本校验。通过不代表 APK 已构建、安装或在设备上运行成功。
+
+### 其他检查
 
 以下命令均在仓库根目录执行，按修改范围选择，不需要把所有命令重复运行：
 
 | 修改内容 | 现有命令 | 检查范围 |
 | --- | --- | --- |
-| Pipeline、图片或其他资源 | `uv run scripts/check_resource.py assets/resource/base` | MaaFramework 资源加载状态 |
+| Pipeline、图片或其他资源 | `uv run --locked python scripts/check_resource.py assets/resource/base` | MaaFramework 资源加载状态 |
 | 文档、侧栏或站点配置 | 首次安装依赖执行 `npm ci`，然后 `npm run docs:check` | Docusaurus 构建及其诊断 |
 | 提交前的文件规范检查 | `uv run pre-commit run --all-files` | 当前配置的文件筛选和 hook |
 
@@ -222,8 +236,9 @@ result = context.run_recognition(
     img,
     pipeline_override={
         "通用文字识别": {
-            "expected": "目标文字",
-            "roi": [x, y, w, h]
+            "recognition": {
+                "param": {"expected": "目标文字", "roi": [x, y, w, h]}
+            }
         }
     }
 )
