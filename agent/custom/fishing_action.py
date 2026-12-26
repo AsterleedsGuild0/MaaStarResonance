@@ -22,7 +22,7 @@ from agent.custom.teleport_action import teleport_or_navigate
 from agent.logger import logger
 from agent.utils.fuzzy_utils import get_best_match_single
 from agent.utils.other_utils import print_center_block
-from agent.utils.param_utils import CustomActionParam
+from agent.utils.param_utils import CustomActionParam, CustomActionParamError
 from agent.utils.time_utils import format_seconds_to_hms
 
 
@@ -83,7 +83,11 @@ class AutoFishingAction(CustomAction):
         # 获取是否重启游戏参数
         restart_for_except = get_restart_for_except(context)
         # 获取最大重启游戏次数限制参数
-        max_restart_count = get_max_restart_count(context)
+        try:
+            max_restart_count = get_max_restart_count(context)
+        except CustomActionParamError as exc:
+            logger.error(f"自动钓鱼失败：{exc}")
+            return False
         # 获取自动钓鱼去的导航位置
         fish_navigation = get_fish_navigation(context)
         if fish_navigation == "不导航":

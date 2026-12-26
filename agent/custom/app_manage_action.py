@@ -8,7 +8,7 @@ from maa.job import Job
 
 from agent.attach.common_attach import get_area_change_timeout, get_login_timeout
 from agent.logger import logger
-from agent.utils.param_utils import CustomActionParam
+from agent.utils.param_utils import CustomActionParam, CustomActionParamError
 
 
 # 启动指定APP
@@ -100,6 +100,13 @@ def stop_target_app(context: Context, app_package_name: str) -> bool:
 
 def restart_and_login_xhgm(context: Context) -> bool:
     """重启并登录星痕共鸣"""
+    try:
+        login_timeout = get_login_timeout(context)
+        area_change_timeout = get_area_change_timeout(context)
+    except CustomActionParamError as exc:
+        logger.error(f"重启并登录失败：{exc}")
+        return False
+
     app_package_name = "com.tencent.wlfz"
 
     # 先关闭星痕共鸣
@@ -114,7 +121,7 @@ def restart_and_login_xhgm(context: Context) -> bool:
 
     # 等待星痕共鸣启动完成
     logger.info("等待星痕共鸣已启动，等待游戏连接开始...")
-    need_next = wait_for_start(context)
+    need_next = wait_for_start(context, login_timeout)
 
     # 登录结果判断
     if not need_next:
@@ -136,12 +143,11 @@ def restart_and_login_xhgm(context: Context) -> bool:
     del entry_result
 
     # 等待进入游戏主界面
-    return wait_for_switch(context)
+    return wait_for_switch(context, area_change_timeout)
 
 
-def wait_for_start(context: Context) -> bool:
+def wait_for_start(context: Context, login_timeout: int) -> bool:
     """等待游戏启动"""
-    login_timeout = get_login_timeout(context)
     start_time = time.time()
     elapsed_time = 0
     while elapsed_time <= login_timeout and not context.tasker.stopping:
@@ -166,9 +172,14 @@ def wait_for_start(context: Context) -> bool:
     return False
 
 
-def wait_for_switch(context: Context) -> bool:
+def wait_for_switch(context: Context, area_change_timeout: int | None = None) -> bool:
     """等待场景切换"""
-    area_change_timeout = get_area_change_timeout(context)
+    if area_change_timeout is None:
+        try:
+            area_change_timeout = get_area_change_timeout(context)
+        except CustomActionParamError as exc:
+            logger.error(f"等待场景切换失败：{exc}")
+            return False
     start_time = time.time()
     elapsed_time = 0
     while elapsed_time <= area_change_timeout and not context.tasker.stopping:

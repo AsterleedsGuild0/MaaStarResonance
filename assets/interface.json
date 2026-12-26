@@ -375,7 +375,9 @@
                 {
                     "name": "最大重启游戏次数",
                     "description": "如遇到不可恢复异常时，允许的最大重启游戏次数，默认5次，超过后任务终止",
-                    "pattern_msg": "int",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9][0-9]*)$",
+                    "pattern_msg": "请输入非负整数，不要留空或添加前导零",
                     "default": "5"
                 }
             ],
@@ -393,8 +395,10 @@
             "inputs": [
                 {
                     "name": "登录超时时长",
-                    "description": "星痕共鸣启动游戏准备登录前的超时时长，单位为秒，不填默认240秒",
-                    "pattern_msg": "int",
+                    "description": "星痕共鸣启动游戏准备登录前的超时时长，默认240秒，请勿留空",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9][0-9]*)$",
+                    "pattern_msg": "请输入非负整数，不要留空或添加前导零",
                     "default": "240"
                 }
             ],
@@ -412,13 +416,15 @@
             "inputs": [
                 {
                     "name": "场景切换超时时长",
-                    "description": "星痕共鸣进入游戏后等待地图加载的超时时间，单位为秒，不填默认90秒",
-                    "pattern_msg": "int",
+                    "description": "星痕共鸣进入游戏后等待地图加载的超时时间，默认90秒，请勿留空",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9][0-9]*)$",
+                    "pattern_msg": "请输入非负整数，不要留空或添加前导零",
                     "default": "90"
                 }
             ],
             "pipeline_override": {
-                "获取参数-登录超时时长": {
+                "获取参数-场景切换超时时长": {
                     "attach": {
                         "area_change_timeout": "{场景切换超时时长}"
                     }
@@ -1104,8 +1110,10 @@
             "inputs": [
                 {
                     "name": "对局开始前的最大等待时长",
-                    "description": "麻将对局开始前的最大等待时长，单位为秒，0为无限时间",
-                    "pattern_msg": "int",
+                    "description": "麻将对局开始前最多等待的秒数，0 表示不限时。请勿留空，部分客户端会将空值视为 0。",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9][0-9]*)$",
+                    "pattern_msg": "请输入非负整数，不要留空或添加前导零",
                     "default": "0"
                 }
             ],
@@ -1170,8 +1178,10 @@
             "inputs": [
                 {
                     "name": "比赛开始前的最大等待时长",
-                    "description": "载具赛比赛开始前的最大等待时长，单位为秒，0为无限时间",
-                    "pattern_msg": "int",
+                    "description": "载具赛开始前最多等待的秒数，0 表示不限时。请勿留空，部分客户端会将空值视为 0。",
+                    "pipeline_type": "int",
+                    "verify": "^(0|[1-9][0-9]*)$",
+                    "pattern_msg": "请输入非负整数，不要留空或添加前导零",
                     "default": "0"
                 }
             ],

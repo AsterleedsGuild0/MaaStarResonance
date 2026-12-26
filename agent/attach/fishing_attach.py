@@ -1,6 +1,6 @@
 from maa.context import Context
 
-from agent.attach import attach_param
+from agent.attach import attach_param, nonnegative_int
 
 
 @attach_param("获取参数-自动钓鱼去的导航位置", "target", "不导航")
@@ -27,7 +27,7 @@ def get_restart_for_except(context: Context) -> bool:
     ...
 
 
-@attach_param("获取参数-最大重启游戏次数限制", "max_restart_count", 5, int)
+@attach_param("获取参数-最大重启游戏次数限制", "max_restart_count", 5, nonnegative_int("最大重启游戏次数"))
 def get_max_restart_count(context: Context) -> int:
     """获取最大重启游戏次数限制参数"""
     ...

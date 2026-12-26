@@ -3,8 +3,27 @@ from typing import Any, Callable, TypeVar
 from maa.context import Context
 
 from agent.logger import logger
+from agent.utils.param_utils import CustomActionParamError
 
 T = TypeVar("T")
+
+
+def nonnegative_int(name: str, *, zero_warning: str | None = None) -> Callable[[object], int]:
+    """仅用于非负整数选项，兼容旧 PI 的数字字符串，不截断小数或接受布尔值。"""
+
+    def parse(value: object) -> int:
+        if isinstance(value, str) and value.isascii() and value.isdecimal():
+            try:
+                value = int(value)
+            except ValueError as exc:
+                raise CustomActionParamError(f"{name}数字过长") from exc
+        if type(value) is not int or value < 0:
+            raise CustomActionParamError(f"{name}必须是非负整数，收到 {value!r}")
+        if value == 0 and zero_warning:
+            logger.warning(zero_warning)
+        return value
+
+    return parse
 
 
 def attach_param(
@@ -91,4 +110,4 @@ def attach_param_list(
     return decorator
 
 
-__all__ = ["attach_param", "attach_param_list"]
+__all__ = ["attach_param", "attach_param_list", "nonnegative_int"]

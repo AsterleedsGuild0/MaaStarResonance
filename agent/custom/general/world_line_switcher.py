@@ -9,6 +9,7 @@ from agent.attach.common_attach import get_area_change_timeout, get_world_line_i
 from agent.constant.key_event import ANDROID_KEY_EVENT_DATA
 from agent.custom.general.power_saving_mode import default_exit_power_save
 from agent.logger import logger
+from agent.utils.param_utils import CustomActionParamError
 
 
 # 切换分线
@@ -36,6 +37,12 @@ def switch_line(context: Context, line_list: list[str]) -> bool:
     """
     if not line_list:
         logger.error("分线列表不能为空！")
+        return False
+
+    try:
+        area_change_timeout = get_area_change_timeout(context)
+    except CustomActionParamError as exc:
+        logger.error(f"切换分线失败：{exc}")
         return False
 
     # 是否正在尝试切换
@@ -80,8 +87,6 @@ def switch_line(context: Context, line_list: list[str]) -> bool:
         time.sleep(1)
         return False
 
-    # 场景切换超时时间
-    area_change_timeout = get_area_change_timeout(context)
     # 等待场景切换完成
     start_time = time.time()
     elapsed_time = 0

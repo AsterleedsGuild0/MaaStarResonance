@@ -1,6 +1,6 @@
 from maa.context import Context
 
-from agent.attach import attach_param
+from agent.attach import attach_param, nonnegative_int
 
 
 @attach_param("获取参数-第一次小游戏前所需切换的分线", "need_line", 0, int)
@@ -9,7 +9,12 @@ def get_game_need_line(context: Context) -> int:
     ...
 
 
-@attach_param("获取参数-游戏等待超时时间", "wait_time_limit", 0, int)
+@attach_param(
+    "获取参数-游戏等待超时时间",
+    "wait_time_limit",
+    0,
+    nonnegative_int("游戏等待时长", zero_warning="游戏等待时长为 0，将不限时等待。若需限时，请填写正整数，勿留空。"),
+)
 def get_game_wait_time_limit(context: Context) -> int:
     """获取游戏等待超时时间"""
     ...

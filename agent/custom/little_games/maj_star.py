@@ -6,11 +6,11 @@ from maa.custom_action import CustomAction, RecognitionDetail
 
 from agent.attach.little_game_attach import get_game_wait_time_limit, get_maj_team_type
 from agent.constant.map_point import NAVIGATE_DATA
-from agent.custom.general.general import ensure_main_page
-from agent.custom.general.power_saving_mode import exit_power_saving_mode
+from agent.custom.general.general import default_ensure_main_page
+from agent.custom.general.power_saving_mode import default_exit_power_save
 from agent.custom.teleport_action import teleport_or_navigate
 from agent.logger import logger
-from agent.utils.param_utils import CustomActionParam
+from agent.utils.param_utils import CustomActionParam, CustomActionParamError
 
 
 @AgentServer.custom_action("MajStarPoint")
@@ -19,23 +19,26 @@ class MajStarPointAction(CustomAction):
         super().__init__()
         self.game_count = None
 
-    @exit_power_saving_mode()
-    @ensure_main_page()
     def run(
         self,
         context: Context,
         argv: CustomAction.RunArg,
     ) -> bool:
 
+        try:
+            wait_time_limit = get_game_wait_time_limit(context)
+        except CustomActionParamError as exc:
+            logger.error(f"麻将任务失败：{exc}")
+            return False
+
+        default_exit_power_save(context)
+        default_ensure_main_page(context)
         self.game_count = 0
 
         # 获取参数
         params = CustomActionParam(argv.custom_action_param)
         max_game_count = int(params.data["max_game_count"]) if params.data["max_game_count"] else 0
         logger.info(f"本次任务设置的最大麻将次数: {max_game_count if max_game_count != 0 else '无限'}")
-
-        # 游戏等待超时时间
-        wait_time_limit = get_game_wait_time_limit(context)
 
         # 麻将队伍类型
         team_type = get_maj_team_type(context)

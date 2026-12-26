@@ -17,6 +17,7 @@ from agent.constant.key_event import ANDROID_KEY_EVENT_DATA
 from agent.constant.map_point import MAP_POINT_DATA, NAVIGATE_DATA
 from agent.custom.general.power_saving_mode import exit_power_saving_mode
 from agent.logger import logger
+from agent.utils.param_utils import CustomActionParamError
 
 
 @AgentServer.custom_action("TeleportPoint")
@@ -86,7 +87,11 @@ def teleport_or_navigate(
         logger.error(f"暂不支持的{type_str}点：{dest_map}-{dest_point}，可能是命名不同或暂未支持")
         return False
     # 场景切换超时时间
-    area_change_timeout = get_area_change_timeout(context)
+    try:
+        area_change_timeout = get_area_change_timeout(context)
+    except CustomActionParamError as exc:
+        logger.error(f"{type_str}失败：{exc}")
+        return False
 
     # 1. 切换地图
     need_next = switch_map(context, dest_map)  # type: ignore
