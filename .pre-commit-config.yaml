@@ -1,4 +1,7 @@
 default_install_hook_types: [pre-commit, prepare-commit-msg]
+# Keep nodeenv on a stable Node release for both Prettier and markdownlint.
+default_language_version:
+  node: "22.15.1"
 ci:
   autofix_commit_msg: "chore: Auto update by pre-commit hooks [skip changelog]"
   autofix_prs: true
