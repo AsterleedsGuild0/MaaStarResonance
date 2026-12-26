@@ -144,7 +144,6 @@ def build_runtime(abi: str, app_root: Path, output: Path) -> None:
             "maa/__init__.py",
             "loguru/__init__.py",
             "rapidfuzz/__init__.py",
-            "toml/__init__.py",
             "tzdata/__init__.py",
         }
         missing = required - set(packages.namelist())

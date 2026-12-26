@@ -14,7 +14,6 @@ dependencies = [
     "maafw==6.1.0rc1",
     "pip>=25.3",
     "rapidfuzz>=3.14.3",
-    "toml>=0.10.2",
     "tzdata>=2025.2",
 ]
 
