@@ -45,7 +45,7 @@
             "type": "OCR",
             "param": {
                 "expected": ["下一步"],
-                "roi": [598, 626, 69, 33]
+                "roi": [593, 628, 75, 31]
             }
         },
         "action": "Click"
