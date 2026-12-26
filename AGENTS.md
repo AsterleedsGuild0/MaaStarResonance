@@ -2,7 +2,9 @@
 
 ## Project Overview
 
-MaaStarResonance uses MaaFramework for image-based automation in 星痕共鸣. The Windows desktop client uses MFAAvalonia with MuMu over ADB. Android packages use MaaFwApp. Docusaurus and React are for the documentation site only.
+MaaStarResonance uses MaaFramework for image-based automation in 星痕共鸣. Windows uses MFAAvalonia by default;
+MXU is a separate local preview. Both target MuMu over ADB. Android packages use MaaFwApp.
+Docusaurus and React are for the documentation site only.
 
 Communicate in Simplified Chinese.
 
@@ -52,16 +54,16 @@ flowchart LR
 - The integration owner assigns a common base commit, one writer per shared contract or code region, and acceptance
   criteria. Run independent work in isolated checkouts. Coordinate changes to PI names, Agent arguments, package paths
   and workflow artifact names with their consumers first.
-- Never run concurrent desktop builds in one checkout: `scripts/build_all_platforms.py` rebuilds `releases/source_code`
-  and clears `releases/.build` across targets. `scripts/install.py` merges into `install/`. Share only immutable inputs.
-  Keep per-client configs and writable build outputs separate.
+- Keep desktop builds in independent checkouts. The local builder replaces staging for the chosen tag, client and
+  architecture. Direct `scripts/install.py` calls target `install/`. Share only immutable inputs, not writable staging,
+  download destinations, client configs or runtime validation copies.
 - Reserve a MuMu instance and account before testing. Verify the ADB address and screenshot, use one controlling client
   per instance, and never reset shared ADB to recover one test. Missing hardware blocks only checks that need it.
 - Return base and delivery commits, checks, artifact locations and unverified cases. The integration owner coordinates
   independent review, integration and joint checks on the same revision. Local success does not authorize publication
   or changes to update channels.
-- For Windows dual-client work, see the [MXU issue set](.github/mxu-integration.md) for ownership and proposed
-  interfaces. It describes planned work, not current CLI support.
+- See the [MXU issue set](.github/mxu-integration.md) for ownership and remaining checks. Keep preview ZIPs off the
+  production Release: older clients may select them even when the filenames have a different prefix.
 
 ## Development Commands
 
@@ -124,6 +126,10 @@ flowchart LR
 
 ## Testing & QA
 
+- For desktop packaging, run the affected `tests/test_*` modules, then
+  [check the extracted ZIPs](docs/knowledge/test-feature.md#桌面成品检查).
+  Run `--runtime` only on a fresh, trusted, disposable copy on matching Windows hardware. A DLL probe cannot confirm
+  which library the GUI actually selects at startup, nor can it verify IPC or device control.
 - 已有 Android 打包单测：`uv run python -m unittest discover -s tests -p test_android_packaging.py -v`；没有 npm `test` 或覆盖率门禁，不虚构测试通过结果。
 - 资源加载不能替代 Python 注册验证或实际识别/点击。游戏流程变更需在 MuMu 中运行受影响入口，核验选项、完成、停止及异常路径；缺少场景时明确未验证范围。
 - 文档/导航变更执行 `npm run docs:check` 并预览受影响页面；根 `AGENTS.md` 不在现有 Markdown hook 覆盖范围。各检查的版本差异、覆盖范围和副作用统一见[测试与验收](docs/knowledge/test-feature.md)。

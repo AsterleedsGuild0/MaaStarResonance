@@ -27,7 +27,8 @@ sidebar_label: 版本更新与发布
 | 环境 | 升级时一起核对 |
 | --- | --- |
 | Python Agent | `pyproject.toml`、`uv.lock` 和[本地实际加载的原生库](./test-feature.md#本地与-ci-的区别) |
-| Windows | `.github/workflows/install.yml` 的 `MAA_FRAMEWORK_VERSION` 同时决定 SDK 下载和 MFAAvalonia 的 `Maa.Framework.Runtimes` 版本；另核对 `MFAA_VERSION` 对目标版本的支持 |
+| Windows CI | `.github/workflows/install.yml` 的 `MAA_FRAMEWORK_VERSION` 同时决定 SDK 下载和 MFAAvalonia 的 `Maa.Framework.Runtimes` 版本；另核对 `MFAA_VERSION` 对目标版本的支持 |
+| Windows 本地包 | 同步 `scripts/build_all_platforms.py` 的默认版本和两个架构的官方附件摘要、`scripts/check_desktop_package.py` 的版本检查，并对两个客户端分别执行[桌面成品检查](./test-feature.md#桌面成品检查) |
 | Android | `android/build-config.json` 的 `maafw`、MaaFwApp 提交、Agent Core 标签和两个 ABI 的摘要；同时核对 `android/requirements.txt` |
 
 升级时使用对应标签的协议文档，分别验证客户端连接、Agent 回调和受影响任务。若暂缓升级，记录不兼容点和重新评估条件。

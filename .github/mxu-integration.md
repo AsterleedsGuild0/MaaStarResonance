@@ -2,9 +2,13 @@
 
 ## 父项：保留 MFAAvalonia，提供可独立验证的 MXU 测试包
 
-现有 Windows 包按 MFAAvalonia 的目录和启动方式装配。仅替换可执行文件，MXU 找不到预期位置的运行库和 ADB 辅助程序，Agent 路径也依赖 MFA 的宏替换。目标是让两个客户端使用同一份业务源码，在各自的解压目录中独立运行。
+Windows 正式包使用 MFAAvalonia。MXU 查找运行库和 ADB 辅助程序的位置与 MFA 不同，不能直接替换可执行文件。两个客户端使用同一份业务源码，分别装配到独立目录。
 
-这是实施分工和 Issue 草稿，字母是本地编号。下文的新增命令、目录和工件是目标契约，不是已提供的功能。首轮只做 Windows 测试工件，不替换默认客户端，不迁移用户配置，不改 Android 外壳，不发布或申请更新渠道。
+字母是本地编号。参见[本地打包说明][build]和[成品检查][check]。本地验包不代表 CI 已提供双客户端工件或 MuMu 已通过验收。
+本轮不替换默认客户端，不迁移用户配置，不改 Android 外壳，不发布或申请更新渠道。
+
+[build]: ../docs/开发者文档/content/开发随笔.md#装配-windows-客户端
+[check]: ../docs/knowledge/test-feature.md#桌面成品检查
 
 - [ ] A、B 的既有问题有回归证据，原 MFA 用户仍可按原方式启动；Android 打包回归通过。
 - [ ] C、E、F 产出的同一提交、同一架构的两种客户端通过解包验证。首个可试用版本只要求 x64；ARM64 单列证据，不以 x64 结果代替。
@@ -17,7 +21,7 @@
 | 子项 | 唯一写入范围 | 交付依赖 |
 | --- | --- | --- |
 | A 参数修复 | `assets/interface.json` 的选项、对应参数读取及参数测试 | 不依赖新客户端 |
-| B Python 运行环境 | `scripts/download_wheels.py`、下述两个安装函数及运行环境测试 | 可用现有 MFA 验证；CI 接线交 F |
+| B Python 运行环境 | `scripts/download_wheels.py`、`scripts/windows_python.py`、下述两个安装函数及测试 | 集成负责人同步 MFA 架构输入；双客户端工件交 F |
 | C 客户端装配 | `scripts/build_all_platforms.py`、`scripts/install.py` 除 B 所属函数外的装配逻辑、客户端装配测试 | x64 用现有离线输入先做；ARM64 接 B |
 | D 更新分发调查 | 只读，交付版本、选包证据及建议 | 不等构建；不改工作流 |
 | E 成品检查 | `scripts/check_desktop_package.py` 和对应测试 | 可先验现有 MFA；MXU 正例用 C 的成品 |
@@ -26,7 +30,7 @@
 
 B 只改 `scripts/install.py` 中的 `install_embed_python` 和 `copy_python_wheels`，保留调用方式。C 不搬动或重排这两个函数。
 需要改签名、入口参数或公共路径时，先交集成负责人调整契约并通知直接使用方。B、C 分别合入，第二笔合入后复验两种布局。
-任何一方都不把另一方未完成的代码当作必需导入。E 从解压包读取事实，不导入有顶层副作用的装配脚本。
+E 复用 B 的 `validate_python_package`，从解压包读取事实，不导入有顶层副作用的装配脚本。
 
 各负责人回交基线与交付 SHA、实际改动、检查命令和结果、工件位置及未验证项。集成负责人安排未参与实现者只读审查，按依赖合入，复验受影响入口，统一更新本清单及对外文档。一个平台缺设备，只阻塞该平台相应的验收结论。
 
@@ -52,37 +56,94 @@ B 只改 `scripts/install.py` 中的 `install_embed_python` 和 `copy_python_whe
 
 ## A 修复超时选项写错节点和数字输入类型
 
-`场景切换超时时长` 把 `area_change_timeout` 写进登录节点，但 `agent/attach/common_attach.py` 从场景切换节点取值。另有五项用 `pattern_msg: "int"` 表示类型，该字段实际是正则错误提示。仅修复这些选项，不调整游戏策略或客户端启动路径。
+`area_change_timeout` 应写入场景切换节点，不能与登录超时共用登录节点。`pipeline_type` 决定覆盖值类型，`pattern_msg` 只是正则错误提示。两项比赛等待以显式 `0` 表示不限时，不要留空。
 
-- [ ] 分别设置登录 241 秒、切换 91 秒，检查两个节点和 Python 实际读值，互不覆盖。显式 PI 默认值为 240、90；区分缺少覆盖时登录节点原有的 300 秒，不擅自统一。
-- [ ] 最大重启次数、登录及场景切换超时、麻将及载具赛等待时长均按 `pipeline_type: "int"` 生成整数。覆盖非默认值、空输入和非数字；不把无效值静默转为无限等待。两项比赛等待的 `0` 仍表示不限时。
-- [ ] 检查嵌套开关和默认选项，运行针对性参数测试、基础资源加载及 `tests/test_android_packaging.py`。界面实际取值由 G 复验。
+[MXU v2.13.1 的整数替换][mxu-int]会把空字符串转成 `0`。此时 Agent 无法区分空值和显式 `0`。
+G 需核对客户端输入和最终覆盖值，不能只凭参数测试判定客户端已拦截空值。
+
+[mxu-int]: https://github.com/MaaXYZ/MXU/blob/v2.13.1/src/utils/pipelineOverride.ts#L492-L506
+
+- [x] 登录 241 秒、切换 91 秒分别写入两个节点，Python 读值互不覆盖。显式 PI 默认值为 240、90；无覆盖时保留 300、90。
+- [x] 五项按 `pipeline_type: "int"` 生成整数。Agent 拒绝收到的无效值，两项比赛等待的 `0` 仍表示不限时并提示。已被客户端转换的空值见上文。
+- [x] `tests/test_pi_inputs.py` 覆盖嵌套开关、默认选项和参数异常，基础资源加载及 `tests/test_android_packaging.py` 通过。界面实际取值由 G 复验。
 
 ## B 补齐 Windows ARM64 的离线 Python 输入
 
-现有 CI 只下载 x64 wheels，装配脚本在 ARM64 跳过 wheels、引导脚本和项目依赖清单。目标是两种架构的随包 Python 都能在无系统 Python、无网络的环境初始化。不改 GUI、Android 或项目依赖版本。
+原工作流只为 x64 准备 wheels，导致 ARM64 成品缺少离线安装输入。
+原有 MFA 任务按目标架构准备并取回 `wheels-win-x64` 或 `wheels-win-arm64`，不改变 Release 附件范围。
+下载命令见[准备 Windows 离线依赖](../docs/开发者文档/content/开发随笔.md#准备-windows-离线依赖)。
 
-- [ ] 分别准备 CPython 3.13 的两个目标平台，核对解释器与原生 wheel 的架构，允许通用纯 Python wheel。缺少目标依赖或混入另一架构的原生包时，报出目标和问题文件，不借用宿主环境。
-- [ ] 对照实际 `agent/main.py` 的离线安装步骤，确认两种包都含完整输入，首次安装与再次启动均可用；记录解释器、`maafw` 版本和原生库路径。无 ARM64 运行环境时只报静态检查结果。
-- [ ] 回归原有 x64 调用和目录。提交前把所需下载命令和工件路径交 F，不自行修改 CI。
+- [x] 两架构均有 CPython 3.13.7、引导脚本及完整 wheel 依赖。检查按目标平台校验解释器和原生入口，接受通用纯 Python wheel，拒绝缺件和混用架构。
+- [x] x64 两个成品均通过 `agent/main.py` 离线初始化和再次启动检查，见 E。ARM64 仅有静态证据，不能视作已启动。
+- [x] 原有 x64 调用和目录通过回归；F 可复用两种架构的下载命令及工件路径。
 
 ## C 在本地生成独立的 MXU 桌面包
 
-现有本地构建和 CI 分别准备 MFA，且在不同位置改写 Agent 配置。让两条路径使用同一套 Windows 装配规则，保留 MFA 的预编译包与源码构建差异。不改源码 PI，不维护第二套资源，也不从源码编译 MXU。
+本地构建使用预编译 GUI；CI 在 `install.py` 装配后复制源码构建的 MFA。两条路径共用成品 PI 和 Agent 装配规则，不维护第二套业务资源，也不从源码编译 MXU。
 
-- [ ] 在干净目录用 `uv run --locked python scripts/build_all_platforms.py --only-os win --only-arch x86_64 --gui mxu`
-  生成可解压的测试包。核对官方附件名、版本及 SHA-256；缺包、校验失败或缺少运行库时非零退出，不复用旧产物冒充成功。
-- [ ] 同一 tag 下分别构建默认 MFA 和 MXU，检查 ZIP、暂存路径、摘要及元数据互不覆盖。MXU 构建不下载 MFA，MFA 默认调用不依赖 MXU。
-  注意本地入口会重建 `releases/source_code` 并清理 `releases/.build`，同一检出内不可并发运行。
-- [ ] 用真实解压包验证两种 GUI 的启动入口、PI 路径及运行库布局，向 E 交付 x64 对照包。保留原 MFA 版本选择能力，参见已关闭的 [#66](https://github.com/AsterleedsGuild0/MaaStarResonance/issues/66)。
+- [x] 使用官方 SDK 和客户端缓存生成独立 MXU ZIP。核对官方附件名、版本及 SHA-256；缺包、校验失败或缺少运行库时报错，不复用旧产物冒充成功。
+- [x] 同一 tag 下默认 MFA 和 MXU 的 ZIP、暂存路径、摘要及元数据互不覆盖，各自只需要所选 GUI。并行构建使用独立检出。
+- [x] 两种架构均检查了实际 ZIP 的启动文件、PI 路径和运行库布局。GUI 进程启动由 G 验收。
+  保留原 MFA 版本选择能力，参见 [#66](https://github.com/AsterleedsGuild0/MaaStarResonance/issues/66)。
 
 ## D 判定双客户端更新是否可能下载错包
 
 现有 Windows 包无 GUI 后缀。[MXU v2.13.1 的更新器][mxu-update] 在附件列表中优先选 MXU，但直链回退会先尝试无后缀包。只调查，不改生产渠道或发布附件。
 
-- [ ] 对照 [MFA v2.17.0-beta.1 的选包规则][mfa-update] 和实际存量发行版，分别列出 x64、ARM64 在正常、API 失败、缺少本客户端附件时会选中的完整文件名或失败结果。
-- [ ] 比较现有无后缀包与双后缀 `-MFA`、`-MXU` 方案，区分 GitHub、Mirror酱全量和增量更新。用隔离文件或离线样本复核，不向真实用户推送。无法证明不会跨客户端覆盖时明确阻止该渠道上线。
-- [ ] 给出旧版升级、配置保留、失败回退方案和需维护者确认的条件。参考 [M9A v4.17.0 分发配置][m9a-rid]，独立 RID 须由维护者与 Mirror酱确认，不能假定已经可用。
+- [x] 对照 [MFA v2.17.0-beta.1 的选包规则][mfa-update] 和存量发行版，检查两架构的正常、API 失败和缺包路径。
+- [x] 比较无后缀、双后缀方案及 Mirror酱全量和增量更新。离线样本不能证明共用渠道安全，禁止混发。
+- [x] 给出旧版升级、配置保留、失败回退方案和需维护者确认的条件。
+
+### GitHub 选包反例
+
+以 [v0.13.0 的 Windows 附件][release]为基准。该版[使用 MFA v2.16.6 构建][legacy-pin]，不同于当前源码中的候选版本。
+N 是实际发行名，M 和 X 是离线构造的替代名，不是已发布的包。
+
+**下表只验证进入选包函数后的行为。** [MXU v2.13.1][mxu-gate] 将低于 `1.0.0` 的项目版本视为调试版。
+`v0.13.0` 会跳过[自动检查][mxu-start]，设置页也[隐藏手动检查入口][mxu-manual]。
+正式接通更新前，还须用满足版本条件的隔离样本验证。当前不下载不能证明渠道安全。
+
+| 代号 | x64 | ARM64 |
+| --- | --- | --- |
+| N | `MaaStarResonance-win-x86_64-v0.13.0.zip` | `MaaStarResonance-win-aarch64-v0.13.0.zip` |
+| M | `MaaStarResonance-win-x86_64-v0.13.0-MFA.zip` | `MaaStarResonance-win-aarch64-v0.13.0-MFA.zip` |
+| X | `MaaStarResonance-win-x86_64-v0.13.0-MXU.zip` | `MaaStarResonance-win-aarch64-v0.13.0-MXU.zip` |
+
+下表按附件顺序列出两种架构的共同结果。样本保留另一架构的 N 和 Android 附件。“无”表示该路径没有下载链接，不代表已安装版本会被删除。
+
+| 同架构附件 | [MFA 2.16.6][legacy-update] | [MFA 2.17 beta.1][mfa-update] | [MXU 2.13.1][mxu-update] | MXU 直链回退 |
+| --- | --- | --- | --- | --- |
+| N | N | N | **N 错包** | **N 错包** |
+| N、X | N | N | X | **N 错包** |
+| X、N | **X 错包** | N | X | **N 错包** |
+| M、X | M | M | X | X |
+| X、M | **X 错包** | M | X | X |
+| 仅 M | M | M | **M 错包** | 无 |
+| 仅 X | **X 错包** | **X 错包** | X | X |
+| 无 | **另一架构的 N** | 无 | 无 | 无 |
+
+- GitHub API 失败时，两个 MFA 版本均不自行拼直链。旧版同分取首项，新版优先 M，但不会排除 X。预览包即使改用 `preview-` 前缀，也不能挂在生产 Release。
+- MXU 已知目标版本与项目名时，GitHub API 失败或无匹配可触发直链尝试。上表假设列出的 ZIP 可达、没有 EXE 附件。MXU 先试 N 再试 X，因此即使正常路径正确，回退也可能选错包。
+- [MXU 更新源选择][mxu-source]先查 Mirror酱；缺 RID 或服务报错不等于进入 GitHub 回退。不能把上述离线选包反例当作已触发的线上更新。
+
+### 分发边界与恢复
+
+1. MFA 保留原仓库、无后缀整包和 `MaaStarResonance` RID。MXU 测试包只放独立目录，不带生产更新入口，不共享配置、缓存或待安装包。
+   **不要把 MXU ZIP 拖入 MFA 更新。** 缺少 RID 时，[MFA 可能只比较项目名和版本][mfa-drag]，无法据此区分 GUI。
+2. Mirror酱全量由服务端按 RID、平台、架构和频道返回 URL，客户端不再按 GUI 选文件。[增量更新][incremental]还依赖已装版本；同版本号不能证明文件来自同一 GUI。[每个 GUI 需要独立 RID][rid]。
+3. 若决定开放 MXU 更新，建议使用独立 Release 仓库。维护者须与 Mirror酱确认新 RID、上传匹配和增量基线。[M9A v4.17.0][m9a-rid] 使用两个 RID，可参考其分流方式，不能据此推断本项目已具备相同渠道。
+4. 切换 GUI 用新目录全量安装。保留原目录和对应配置；失败时停用自动覆盖，恢复同 GUI、同架构的已验证整包和备份。基线不明时不用增量。上线前还要隔离实测升级、中断恢复及另一目录不受影响。
+
+[mxu-gate]: https://github.com/MaaXYZ/MXU/blob/v2.13.1/src/services/updateService.ts#L462-L486
+[mxu-start]: https://github.com/MaaXYZ/MXU/blob/v2.13.1/src/App.tsx#L1175-L1216
+[mxu-manual]: https://github.com/MaaXYZ/MXU/blob/v2.13.1/src/components/settings/UpdateSection.tsx#L437-L445
+[mfa-drag]: https://github.com/MaaXYZ/MFAAvalonia/blob/v2.16.6/MFAAvalonia/Helper/VersionChecker.cs#L157-L195
+[release]: https://github.com/AsterleedsGuild0/MaaStarResonance/releases/tag/v0.13.0
+[legacy-pin]: https://github.com/AsterleedsGuild0/MaaStarResonance/blob/v0.13.0/.github/workflows/install.yml#L42-L43
+[legacy-update]: https://github.com/MaaXYZ/MFAAvalonia/blob/v2.16.6/MFAAvalonia/Helper/VersionChecker.cs#L2887-L3056
+[mxu-source]: https://github.com/MaaXYZ/MXU/blob/v2.13.1/src/services/updateService.ts#L957-L1013
+[rid]: https://github.com/MirrorChyan/docs/blob/main/FAQ.md#同时发布多个-gui需要几个-rid
+[incremental]: https://github.com/MirrorChyan/docs/blob/main/Incremental.md
 
 [mxu-update]: https://github.com/MaaXYZ/MXU/blob/v2.13.1/src/services/updateService.ts#L610-L804
 [mfa-update]: https://github.com/MaaXYZ/MFAAvalonia/blob/v2.17.0-beta.1/MFAAvalonia/Helper/GitHubAssetPriority.cs
@@ -93,9 +154,19 @@ B 只改 `scripts/install.py` 中的 `install_embed_python` 和 `copy_python_whe
 现有资源检查不验证随包解释器和原生库。新增检查入口 `scripts/check_desktop_package.py <解压目录> --gui mfa|mxu --arch x86_64|aarch64`。
 默认只读检查布局，显式 `--runtime` 才在同架构、可丢弃的解压副本中运行离线初始化。无设备依赖，不启动用户任务。
 
-- [ ] 用真实 MFA、MXU 包检查 PI、GUI、运行库、ADB 辅助文件、OCR、Agent 和 Python 输入。去掉必要文件、放错架构或混入另一 GUI 后应非零退出，指出具体路径和原因。
-- [ ] 运行模式使用包内 Python，隔离系统环境；分别验证依赖导入、内置自定义模块注册、框架版本与实际加载路径。资源加载和 Agent 注册分进程运行，不加载侧载插件。错版原生库必须能使检查失败。
-- [ ] 输出区分静态通过、运行通过、未运行和失败。把可复现命令及正反例交 F。不得把 `--help`、单独运行 `agent/main.py` 或仓库 `.venv` 的成功当作成品启动证据。
+- [x] 四份真实 ZIP 解压后静态检查通过。删除 OCR 字典、混入另一 GUI、放入异架构框架或替换通信库均非零退出，报告具体路径和原因。
+- [x] 两个 x64 包均使用随包 Python 3.13.7 首次初始化，重启后注册 36 个动作、2 个识别器，另起进程用 CPU 加载资源。不加载用户侧载插件。
+- [x] 输出区分静态通过、运行通过、未运行和失败。F 复用[成品检查][check]命令，负例见 `tests/test_check_desktop_package.py`。
+
+x64 的 `maafw` 包和原生库均报告 `v6.1.0-rc.1`。探针实际加载的 `MaaFramework.dll` 来自以下目录：
+
+| 成品 | 客户端库探针 | Python 资源探针 |
+| --- | --- | --- |
+| MFA | 根目录和 `runtimes/win-x64/native/` | `python/Lib/site-packages/maa/bin/` |
+| MXU | `maafw/` | `python/Lib/site-packages/maa/bin/` |
+
+探针验证的是包内文件，不是运行中的 GUI 进程。两端实际选中哪份库、IPC 和设备控制仍须在 G 中验证。
+ARM64 未执行 `--runtime`，需要对应架构的 Windows 环境。
 
 ## F 在 CI 增加独立测试工件
 

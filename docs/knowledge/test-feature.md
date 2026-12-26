@@ -18,6 +18,7 @@ sidebar_label: 测试与验收
 | **文档构建** | Markdown/MDX、文档路由及构建期诊断 | 不测试游戏功能 |
 | **MaaDebugger** | 可选的独立调试工具 | 不在项目依赖中，需另行准备兼容版本 |
 | **手动运行验证** | 在目标客户端和设备上验证任务 | 覆盖正常流程、停止与异常场景 |
+| **Windows 桌面成品检查** | 解压后的 MFA、MXU，随包 Python 与原生库 | 静态模式不运行包内程序，运行模式也不启动 GUI 或控制设备 |
 | **Android 打包单元测试** | 资源装配、运行库版本与架构、APK 校验 | 不构建完整 APK，也不在设备上运行任务 |
 
 项目没有覆盖率门禁或 `npm test` 命令。资源加载、打包单元测试和实机验收应分别记录结果。
@@ -102,6 +103,28 @@ uv run --locked python scripts/check_resource.py assets/resource/base
 单独验证 Python 注册时，在另一个进程中导入目标模块，检查导入异常和重复注册错误。不要在资源检查进程里混用 `AgentServer` 和 `Resource()`：Agent 服务端库不提供创建资源的接口。导入成功也不代表客户端已连接或能执行回调。
 
 当前 `.github/workflows/check.yml` 在 `macos-latest` 上执行 `python -m pip install --upgrade maafw --pre`，再用该 Python 运行资源检查；虽然安装了 uv，但没有通过 `uv sync` 使用项目锁定环境。因此 CI 可能使用不同的 MaaFramework 版本，其结果不能视为本地锁定版本或 Windows 模拟器运行结果。
+
+---
+
+### 桌面成品检查
+
+先按[本地打包说明](../开发者文档/content/开发随笔.md#装配-windows-客户端)生成 ZIP。使用最终 ZIP 的解压目录，不要拿仓库根目录或暂存目录代替。以下示例假设已将两个 x64 包分别解压到 `releases/check/mfa/` 和 `releases/check/mxu/`，其中应直接包含 `interface.json`。
+
+```powershell
+uv run --locked python scripts/check_desktop_package.py releases/check/mfa --gui mfa --arch x86_64
+uv run --locked python scripts/check_desktop_package.py releases/check/mxu --gui mxu --arch x86_64
+```
+
+默认只读检查 PI、GUI、运行库、ADB 辅助程序、OCR、Agent 和离线 Python 输入。检查 ARM64 包时改用 `--arch aarch64`。静态通过不代表该架构能启动。
+
+只对**来源可信、可以丢弃**的解压副本追加 `--runtime`。必须在对应架构的 Windows 上运行。此模式会执行包内程序并写入依赖和缓存，不要对日常使用的安装目录执行。
+
+```powershell
+uv run --locked python scripts/check_desktop_package.py releases/check/mfa --gui mfa --arch x86_64 --runtime
+uv run --locked python scripts/check_desktop_package.py releases/check/mxu --gui mxu --arch x86_64 --runtime
+```
+
+核对输出中的解释器、版本和实际加载的原生库路径。依赖初始化、内置扩展注册、资源加载通过后，仍需用真实客户端验证 IPC、任务和停止行为。不能用 x64 结果替代 ARM64 运行验证。
 
 ---
 
