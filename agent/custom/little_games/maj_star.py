@@ -4,7 +4,7 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context
 from maa.custom_action import CustomAction, RecognitionDetail
 
-from agent.attach.little_game_attach import get_maj_team_type, get_game_wait_time_limit
+from agent.attach.little_game_attach import get_game_wait_time_limit, get_maj_team_type
 from agent.constant.map_point import NAVIGATE_DATA
 from agent.custom.general.general import ensure_main_page
 from agent.custom.general.power_saving_mode import exit_power_saving_mode
@@ -15,7 +15,6 @@ from agent.utils.param_utils import CustomActionParam
 
 @AgentServer.custom_action("MajStarPoint")
 class MajStarPointAction(CustomAction):
-
     def __init__(self):
         super().__init__()
         self.game_count = None
@@ -71,7 +70,7 @@ class MajStarPointAction(CustomAction):
             has_next = maj_task_cycle(context)
             if not has_next:
                 return False
-            
+
             self.game_count += 1
 
             # 5秒后开始下一轮
@@ -98,7 +97,7 @@ def ensure_maj_entry(context: Context, timeout: int = 120) -> bool:
     while elapsed_time <= timeout and not context.tasker.stopping:
         elapsed_time = time.time() - start_time
         if check_is_entry(context):
-            logger.info(f"已经到达麻将的入口，尝试点击开始游戏")
+            logger.info("已经到达麻将的入口，尝试点击开始游戏")
             return True
         time.sleep(2)
     logger.error(f"超 {timeout} 秒未到达麻将的入口！")
@@ -195,7 +194,7 @@ def maj_task_cycle(context: Context) -> bool:
             },
         )
         if ocr_result and ocr_result.hit:
-            logger.info(f"本局麻将对局已完成，等待5秒后开启下一轮！")
+            logger.info("本局麻将对局已完成，等待5秒后开启下一轮！")
             # 点击确认按钮
             time.sleep(1.5)
             context.tasker.controller.post_click(639, 662).wait()
@@ -221,7 +220,7 @@ def check_is_entry(context: Context) -> bool:
         },
     )
     if ocr_result and ocr_result.hit:
-        logger.info(f"检测到已经到达麻将的入口")
+        logger.info("检测到已经到达麻将的入口")
         return True
     else:
         return False
@@ -235,15 +234,10 @@ def check_is_ready(context: Context) -> bool:
     ocr_result: RecognitionDetail | None = context.run_recognition(
         "通用文字识别",
         img,
-        pipeline_override={
-            "通用文字识别": {
-                "expected": ["接受"],
-                "roi": [1113, 603, 56, 27]
-            }
-        },
+        pipeline_override={"通用文字识别": {"expected": ["接受"], "roi": [1113, 603, 56, 27]}},
     )
     if ocr_result and ocr_result.hit:
-        logger.info(f"检测到准备按钮，准备进入麻将...")
+        logger.info("检测到准备按钮，准备进入麻将...")
         return True
     else:
         return False
@@ -256,7 +250,7 @@ def check_in_match(context: Context) -> bool:
     img = context.tasker.controller.post_screencap().wait().get()
     reg_result: RecognitionDetail | None = context.run_recognition("检测是否已经在麻将对局中", img)
     if reg_result and reg_result.hit:
-        logger.info(f"检测到已经在对局中...")
+        logger.info("检测到已经在对局中...")
         return True
     else:
         return False

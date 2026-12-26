@@ -11,13 +11,13 @@ from agent.logger import logger
 # 关闭所有广告
 @AgentServer.custom_action("CloseAd")
 class CloseAdAction(CustomAction):
-
     def run(
         self,
         context: Context,
         _,
     ) -> bool:
         return close_ad(context)
+
 
 def close_ad(context: Context) -> bool:
     """

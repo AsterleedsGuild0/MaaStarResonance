@@ -43,9 +43,7 @@ class BattleFrame:
         return self.match("图片识别副本退出按钮") or self.match("组队副本退出图标")
 
     def confirm(self, *, allow_ocr: bool, click: bool = True) -> bool:
-        return self.match("组队副本确认", click=click) or (
-            allow_ocr and self.match("组队副本确认文字", click=click)
-        )
+        return self.match("组队副本确认", click=click) or (allow_ocr and self.match("组队副本确认文字", click=click))
 
     def click_leave(self) -> bool:
         return self.match("点击离开副本按钮", click=True) or self.match("组队副本离开文字", click=True)

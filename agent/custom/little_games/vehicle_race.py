@@ -6,12 +6,12 @@ from maa.context import Context
 from maa.custom_action import CustomAction, RecognitionDetail
 from maa.define import Rect
 
-from agent.attach.little_game_attach import get_vehicle_team_type, get_game_wait_time_limit
+from agent.attach.little_game_attach import get_game_wait_time_limit, get_vehicle_team_type
 from agent.constant.key_event import ANDROID_KEY_EVENT_DATA
 from agent.constant.little_games import VEHICLE_CLICK_DATA
 from agent.constant.map_point import NAVIGATE_DATA
 from agent.custom.app_manage_action import wait_for_switch
-from agent.custom.general.general import ensure_main_page, default_ensure_main_page
+from agent.custom.general.general import default_ensure_main_page, ensure_main_page
 from agent.custom.general.move_battle import attack_rotate_view
 from agent.custom.general.power_saving_mode import exit_power_saving_mode
 from agent.custom.teleport_action import teleport_or_navigate
@@ -21,16 +21,15 @@ from agent.utils.param_utils import CustomActionParam
 
 @AgentServer.custom_action("VehicleRacePoint")
 class VehicleRacePointAction(CustomAction):
-
     def __init__(self):
         super().__init__()
         self.game_count = None
 
     @exit_power_saving_mode()
     def run(
-            self,
-            context: Context,
-            argv: CustomAction.RunArg,
+        self,
+        context: Context,
+        argv: CustomAction.RunArg,
     ) -> bool:
 
         self.game_count = 0
@@ -139,7 +138,7 @@ def ensure_race_entry(context: Context, timeout: int = 120) -> bool:
     """确保到达环城载具赛的入口"""
     # 先检测一下是否可以直接进
     if check_is_entry(context):
-        logger.info(f"检测到已经到达环城载具赛的入口！")
+        logger.info("检测到已经到达环城载具赛的入口！")
         return True
 
     # 不行才导航过去
@@ -151,7 +150,7 @@ def ensure_race_entry(context: Context, timeout: int = 120) -> bool:
     while elapsed_time <= timeout and not context.tasker.stopping:
         elapsed_time = time.time() - start_time
         if check_is_entry(context):
-            logger.info(f"检测到已经到达环城载具赛的入口！")
+            logger.info("检测到已经到达环城载具赛的入口！")
             return True
         time.sleep(2)
     logger.error(f"超 {timeout} 秒未到达环城载具赛的入口 或 小游戏暂未开启！")
@@ -172,12 +171,12 @@ def game_content_cycle(context: Context) -> bool:
         # 不在比赛中了：超时 或者 异常情况
         if not check_in_match(context):
             return False
-        
+
         logger.info(f"环城载具赛比赛检查点ID：{check_id}")
 
         if not check_key_service(context, check_id):
             return False
-        
+
         # 最后一轮完成后直接退本 | 暂时不管最后一轮是否成功，讲道理应该没问题
         if check_id == 15:
             logger.info(f"执行完最终检查点ID：{check_id}")
@@ -187,7 +186,7 @@ def game_content_cycle(context: Context) -> bool:
 
         if check_point in (None, check_id + 1):
             logger.info(f"成功执行完检查点ID：{check_id}")
-            # 任务 ID + 1 
+            # 任务 ID + 1
             check_id += 1
         else:
             logger.warning(f"检查点ID：{check_id} 执行失败，再次尝试该检查点任务")
@@ -199,7 +198,7 @@ def game_content_cycle(context: Context) -> bool:
     return True
 
 
-def get_current_checkpoint(context: Context, current_check_id: int, roll_times:int = 4) -> int | None:
+def get_current_checkpoint(context: Context, current_check_id: int, roll_times: int = 4) -> int | None:
     """
     获取当前检查点 | 对应下一次任务执行的检查点ID
     其中：第一个检查点直接放行
@@ -307,15 +306,10 @@ def check_is_ready(context: Context) -> bool:
     ocr_result: RecognitionDetail | None = context.run_recognition(
         "通用文字识别",
         img,
-        pipeline_override={
-            "通用文字识别": {
-                "expected": ["接受"],
-                "roi": [1116, 602, 52, 31]
-            }
-        },
+        pipeline_override={"通用文字识别": {"expected": ["接受"], "roi": [1116, 602, 52, 31]}},
     )
     if ocr_result and ocr_result.hit:
-        logger.info(f"检测到准备按钮，准备进入环城载具赛...")
+        logger.info("检测到准备按钮，准备进入环城载具赛...")
         return True
     else:
         return False
@@ -328,7 +322,7 @@ def check_in_match(context: Context) -> bool:
     img = context.tasker.controller.post_screencap().wait().get()
     reg_result: RecognitionDetail | None = context.run_recognition("检测倒计时图标", img)
     if reg_result and reg_result.hit:
-        logger.info(f"检测到已经在比赛中...")
+        logger.info("检测到已经在比赛中...")
         return True
     else:
         return False
@@ -342,16 +336,11 @@ def get_check_point(context: Context) -> int | None:
     ocr_result: RecognitionDetail | None = context.run_recognition(
         "通用文字识别",
         img,
-        pipeline_override={
-            "通用文字识别": {
-                "expected": [".*?([0-9]{1,2})/15.*"],
-                "roi": [155, 242, 64, 26]
-            }
-        },
+        pipeline_override={"通用文字识别": {"expected": [".*?([0-9]{1,2})/15.*"], "roi": [155, 242, 64, 26]}},
     )
     if ocr_result and ocr_result.hit:
         check_point = str(ocr_result.best_result.text)  # type:ignore
-        match = re.match(r'.*?([0-9]{1,2})/15.*', check_point)
+        match = re.match(r".*?([0-9]{1,2})/15.*", check_point)
         if match:
             check_point = match.group(1)
             logger.info(f"获取到当前检查点为：{check_point}")
@@ -366,13 +355,12 @@ def get_check_point(context: Context) -> int | None:
 
 @AgentServer.custom_action("VehicleCheckPoint")
 class VehicleCheckPointAction(CustomAction):
-
     @exit_power_saving_mode()
     @ensure_main_page()
     def run(
-            self,
-            context: Context,
-            argv: CustomAction.RunArg,
+        self,
+        context: Context,
+        argv: CustomAction.RunArg,
     ) -> bool:
 
         # 获取参数

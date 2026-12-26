@@ -30,24 +30,18 @@ class ReturnMainPageAction(CustomAction):
                 if context.tasker.stopping:
                     return False
                 img = context.tasker.controller.post_screencap().wait().get()
-                is_main_page: RecognitionDetail | None = context.run_recognition(
-                    "图片识别是否在主页面", img
-                )
+                is_main_page: RecognitionDetail | None = context.run_recognition("图片识别是否在主页面", img)
                 if is_main_page and is_main_page.hit:
                     logger.info("已回到主页面")
                     return True
                 # 按返回键
-                context.tasker.controller.post_click_key(
-                    ANDROID_KEY_EVENT_DATA["KEYCODE_ESCAPE"]
-                ).wait()
+                context.tasker.controller.post_click_key(ANDROID_KEY_EVENT_DATA["KEYCODE_ESCAPE"]).wait()
                 time.sleep(1)
             logger.error("无法回到主页面，已达到最大尝试次数")
             return False
         except Exception as exc:  # pragma: no cover - 运行时保护
             stack_trace = traceback.format_exc()
-            logger.exception(
-                f"ReturnMainPageAction failed, error: {exc}\n{stack_trace}"
-            )
+            logger.exception(f"ReturnMainPageAction failed, error: {exc}\n{stack_trace}")
             return False
 
 
@@ -83,10 +77,7 @@ def ensure_main_page(
 
 
 def default_ensure_main_page(
-        context: Context,
-        max_retry: int = 10,
-        interval_sec: float = 1.0,
-        strict: bool = False
+    context: Context, max_retry: int = 10, interval_sec: float = 1.0, strict: bool = False
 ) -> None:
     """
     默认的确保主界面方法
@@ -107,15 +98,11 @@ def default_ensure_main_page(
             if context.tasker.stopping:
                 break
             img = context.tasker.controller.post_screencap().wait().get()
-            detail: RecognitionDetail | None = context.run_recognition(
-                "图片识别是否在主页面", img
-            )
+            detail: RecognitionDetail | None = context.run_recognition("图片识别是否在主页面", img)
             if detail and detail.hit:
                 logger.info("[EnsureMainPage] 已在主页面")
                 break
-            context.tasker.controller.post_click_key(
-                ANDROID_KEY_EVENT_DATA["KEYCODE_ESCAPE"]
-            ).wait()
+            context.tasker.controller.post_click_key(ANDROID_KEY_EVENT_DATA["KEYCODE_ESCAPE"]).wait()
             time.sleep(max(0.0, interval_sec))
         else:
             # for 未被 break，达到最大次数
@@ -158,11 +145,11 @@ class AllMatchRecognition(CustomRecognition):
             nodes: list[str] = params.get("nodes", [])
         except (json.JSONDecodeError, TypeError) as e:
             logger.error(f"[AllMatch] 参数解析失败: {e}")
-            return CustomRecognition.AnalyzeResult(box=None, detail={'hit': False})
+            return CustomRecognition.AnalyzeResult(box=None, detail={"hit": False})
 
         if not nodes:
             logger.error("[AllMatch] 节点列表为空")
-            return CustomRecognition.AnalyzeResult(box=None, detail={'hit': False})
+            return CustomRecognition.AnalyzeResult(box=None, detail={"hit": False})
         # 用于存储最后一个成功的识别结果
         last_detail: RecognitionDetail | None = None
 
@@ -172,13 +159,13 @@ class AllMatchRecognition(CustomRecognition):
         for i, node_name in enumerate(nodes):
             # 任务强制中止判断
             if context.tasker.stopping:
-                return CustomRecognition.AnalyzeResult(box=None, detail={'hit': False})
+                return CustomRecognition.AnalyzeResult(box=None, detail={"hit": False})
             reco_detail = context.run_recognition(node_name, image, {})
 
             if reco_detail is None or reco_detail.box is None:
                 # 任一节点识别失败，整体失败
                 logger.error(f"[AllMatch] 节点 '{node_name}' 识别失败，终止")
-                return CustomRecognition.AnalyzeResult(box=None, detail={'hit': False})
+                return CustomRecognition.AnalyzeResult(box=None, detail={"hit": False})
 
             # 记录结果
             last_detail = reco_detail
@@ -186,7 +173,7 @@ class AllMatchRecognition(CustomRecognition):
         logger.info(f"[AllMatch] 全部 {len(nodes)} 个节点识别成功")
         return CustomRecognition.AnalyzeResult(
             box=last_detail.box if last_detail else None,
-            detail={'hit': True, 'detail': f'All {len(nodes)} nodes matched successfully'},
+            detail={"hit": True, "detail": f"All {len(nodes)} nodes matched successfully"},
         )
 
 
@@ -204,12 +191,12 @@ class AnyMatchRecognition(CustomRecognition):
             params = json.loads(argv.custom_recognition_param)
             nodes: list[str] = params.get("nodes", [])
         except (json.JSONDecodeError, TypeError):
-            return CustomRecognition.AnalyzeResult(box=None, detail={'hit': False})
+            return CustomRecognition.AnalyzeResult(box=None, detail={"hit": False})
 
         for node_name in nodes:
             # 任务强制中止判断
             if context.tasker.stopping:
-                return CustomRecognition.AnalyzeResult(box=None, detail={'hit': False})
+                return CustomRecognition.AnalyzeResult(box=None, detail={"hit": False})
             reco_detail = context.run_recognition(node_name, argv.image, {})
             if reco_detail and reco_detail.box is not None:
                 detail = json.dumps(
@@ -221,7 +208,7 @@ class AnyMatchRecognition(CustomRecognition):
                 )
                 return CustomRecognition.AnalyzeResult(
                     box=reco_detail.box,
-                    detail={'hit': True,'detail': detail},
+                    detail={"hit": True, "detail": detail},
                 )
 
-        return CustomRecognition.AnalyzeResult(box=None, detail={'hit': False})
+        return CustomRecognition.AnalyzeResult(box=None, detail={"hit": False})

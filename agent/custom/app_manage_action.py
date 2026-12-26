@@ -14,7 +14,6 @@ from agent.utils.param_utils import CustomActionParam
 # 启动指定APP
 @AgentServer.custom_action("StartTargetApp")
 class StartTargetAppAction(CustomAction):
-
     def run(
         self,
         context: Context,
@@ -30,7 +29,6 @@ class StartTargetAppAction(CustomAction):
 # 关闭指定APP
 @AgentServer.custom_action("StopTargetApp")
 class StopTargetAppAction(CustomAction):
-
     def run(
         self,
         context: Context,
@@ -46,7 +44,6 @@ class StopTargetAppAction(CustomAction):
 # 重启指定APP
 @AgentServer.custom_action("RestartTargetApp")
 class RestartTargetAppAction(CustomAction):
-
     def run(
         self,
         context: Context,
@@ -59,7 +56,7 @@ class RestartTargetAppAction(CustomAction):
 
         # 先关闭应用
         stop_target_app(context, app_package_name)
-        
+
         # 等待5秒再启动应用
         logger.info("等待5秒后启动应用...")
         time.sleep(5)
@@ -107,7 +104,7 @@ def restart_and_login_xhgm(context: Context) -> bool:
 
     # 先关闭星痕共鸣
     stop_target_app(context, app_package_name)
-    
+
     # 等待5秒再启动星痕共鸣
     logger.info("等待5秒后启动星痕共鸣...")
     time.sleep(5)
@@ -118,7 +115,7 @@ def restart_and_login_xhgm(context: Context) -> bool:
     # 等待星痕共鸣启动完成
     logger.info("等待星痕共鸣已启动，等待游戏连接开始...")
     need_next = wait_for_start(context)
-    
+
     # 登录结果判断
     if not need_next:
         return False
@@ -132,7 +129,7 @@ def restart_and_login_xhgm(context: Context) -> bool:
         # 未识别到进入游戏
         logger.error("未检测到进入游戏按钮，登录失败，请检查网络或应用状态！")
         return False
-    
+
     # 识别到进入游戏，点击进入游戏
     context.tasker.controller.post_click(1103, 632).wait()
     logger.info("星痕共鸣进入游戏成功，将等待登录完成...")

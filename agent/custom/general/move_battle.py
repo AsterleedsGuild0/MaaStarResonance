@@ -142,7 +142,7 @@ def ensure_into_instance(context: Context, timeout: int = 120) -> bool:
         is_arrive = context.run_recognition("图片识别副本退出按钮", img)
         if is_arrive and is_arrive.hit:
             del is_arrive, img
-            logger.info(f"检测到已经进入副本！")
+            logger.info("检测到已经进入副本！")
             return True
         del is_arrive, img
         time.sleep(2)

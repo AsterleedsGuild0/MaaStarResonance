@@ -58,9 +58,7 @@ CONVENTIONAL_COMMIT_PATTERN = re.compile(
 )
 
 # GitHub noreply 邮箱正则: {id}+{username}@users.noreply.github.com
-GITHUB_NOREPLY_EMAIL_PATTERN = re.compile(
-    r"^(\d+)\+([^@]+)@users\.noreply\.github\.com$"
-)
+GITHUB_NOREPLY_EMAIL_PATTERN = re.compile(r"^(\d+)\+([^@]+)@users\.noreply\.github\.com$")
 PR_NUMBER_PATTERN = re.compile(r"\(#(?P<number>\d+)\)$")
 GITHUB_REPO_REMOTE_PATTERN = re.compile(
     r"github\.com[:/](?P<owner>[^/]+)/(?P<repo>[^/.]+?)(?:\.git)?$",
@@ -287,9 +285,7 @@ class GitHubUserCache:
 
     def _api_search_by_email(self, email: str) -> str | None:
         """通过邮箱搜索 GitHub 用户"""
-        data = self._github_api_request(
-            f"https://api.github.com/search/users?q={email}+in:email"
-        )
+        data = self._github_api_request(f"https://api.github.com/search/users?q={email}+in:email")
         if data:
             items = data.get("items", [])
             if items:
@@ -325,9 +321,7 @@ class ChangelogGenerator:
         self.user_cache = GitHubUserCache(self.email_to_names, self.nickname_map)
         self.github_repo = self._detect_github_repo()
         self.pr_author_cache_path = (
-            pr_author_cache_path
-            if pr_author_cache_path is not None
-            else self.repo_path / DEFAULT_PR_AUTHOR_CACHE_PATH
+            pr_author_cache_path if pr_author_cache_path is not None else self.repo_path / DEFAULT_PR_AUTHOR_CACHE_PATH
         )
         self.pr_commit_cache = self._load_pr_commit_cache()
         self.commit_pr_cache: dict[str, int | None] = {}
@@ -346,10 +340,7 @@ class ChangelogGenerator:
             with open(nickname_map_path, encoding="utf-8") as f:
                 data = json.load(f)
                 # 过滤掉 $schema 等元数据字段
-                return {
-                    k: v for k, v in data.items()
-                    if not k.startswith("$") and isinstance(v, str)
-                }
+                return {k: v for k, v in data.items() if not k.startswith("$") and isinstance(v, str)}
         except (json.JSONDecodeError, OSError) as e:
             print(f"⚠️ 加载昵称映射文件失败: {e}", file=sys.stderr)
             return {}
@@ -419,8 +410,7 @@ class ChangelogGenerator:
         try:
             cache_path.parent.mkdir(parents=True, exist_ok=True)
             serializable_cache = {
-                str(pr_number): subjects
-                for pr_number, subjects in sorted(self.pr_commit_cache.items())
+                str(pr_number): subjects for pr_number, subjects in sorted(self.pr_commit_cache.items())
             }
             with open(cache_path, "w", encoding="utf-8") as f:
                 json.dump(serializable_cache, f, ensure_ascii=False, indent=2)
@@ -432,10 +422,7 @@ class ChangelogGenerator:
         authors_by_subject: dict[str, list[dict[str, str | None]]],
     ) -> dict[str, list[dict[str, str | None]]]:
         """复制 PR 作者数据，避免匹配阶段修改原缓存"""
-        return {
-            subject: [dict(author) for author in authors]
-            for subject, authors in authors_by_subject.items()
-        }
+        return {subject: [dict(author) for author in authors] for subject, authors in authors_by_subject.items()}
 
     def _run_git(self, *args) -> str:
         """运行 git 命令"""
@@ -462,7 +449,7 @@ class ChangelogGenerator:
 
     def _build_email_to_names_map(self) -> dict[str, set[str]]:
         """构建邮箱到用户名的映射 (同一邮箱可能有多个用户名)
-        
+
         这用于当 API 搜索邮箱找不到结果时,
         尝试用关联的其他用户名去搜 API
         """
@@ -480,15 +467,8 @@ class ChangelogGenerator:
 
     def _get_tags(self) -> list[tuple[str, str]]:
         """获取所有 tag 及其对应的提交 hash（按版本号降序）"""
-        output = self._run_git(
-            "tag", "-l", "--sort=-version:refname",
-            "--format=%(refname:short) %(objectname)"
-        )
-        return [
-            (parts[0], parts[1])
-            for line in output.strip().split("\n")
-            if line and len(parts := line.split()) == 2
-        ]
+        output = self._run_git("tag", "-l", "--sort=-version:refname", "--format=%(refname:short) %(objectname)")
+        return [(parts[0], parts[1]) for line in output.strip().split("\n") if line and len(parts := line.split()) == 2]
 
     def _parse_commit(self, commit_line: str) -> Commit | None:
         """解析 git log 输出的单个提交"""
@@ -562,9 +542,7 @@ class ChangelogGenerator:
             return None
 
         owner, repo = self.github_repo
-        data = self._github_api_request(
-            f"https://api.github.com/repos/{owner}/{repo}/commits/{commit_hash}/pulls"
-        )
+        data = self._github_api_request(f"https://api.github.com/repos/{owner}/{repo}/commits/{commit_hash}/pulls")
         pr_number = None
         if isinstance(data, list) and data:
             pr_number = data[0].get("number")
@@ -572,9 +550,7 @@ class ChangelogGenerator:
         self.commit_pr_cache[commit_hash] = pr_number
         return pr_number
 
-    def _fetch_pr_commit_authors(
-        self, pr_number: int
-    ) -> dict[str, list[dict[str, str | None]]]:
+    def _fetch_pr_commit_authors(self, pr_number: int) -> dict[str, list[dict[str, str | None]]]:
         """获取 PR 中每个提交标题对应的作者信息"""
         if pr_number in self.pr_commit_cache:
             return self._clone_pr_commit_authors(self.pr_commit_cache[pr_number])
@@ -588,8 +564,7 @@ class ChangelogGenerator:
 
         while True:
             data = self._github_api_request(
-                "https://api.github.com/repos/"
-                f"{owner}/{repo}/pulls/{pr_number}/commits?per_page=100&page={page}"
+                f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/commits?per_page=100&page={page}"
             )
             if not isinstance(data, list):
                 return {}
@@ -647,7 +622,7 @@ class ChangelogGenerator:
     def _filter_squash_commits(self, commits: list[Commit]) -> list[Commit]:
         """
         过滤和展开 squash merge 产生的提交
-        
+
         策略:
         1. 检测 squash merge 提交(消息体中包含以 * 开头的子提交行)
         2. 将子提交行拆分为独立提交对象
@@ -676,12 +651,10 @@ class ChangelogGenerator:
                 pr_number = self._extract_pr_number(first_line)
                 if pr_number is None:
                     pr_number = self._find_pr_number_by_commit(commit.hash)
-                pr_commit_authors = (
-                    self._fetch_pr_commit_authors(pr_number) if pr_number else {}
-                )
+                pr_commit_authors = self._fetch_pr_commit_authors(pr_number) if pr_number else {}
 
                 # 这是一个 squash merge,将其展开
-                
+
                 # 1. 添加主提交的第一行(但要去重,如果内容太相似则跳过)
                 if first_line and first_line not in seen_messages:
                     seen_messages.add(first_line)
@@ -729,13 +702,9 @@ class ChangelogGenerator:
 
         # 构建分组名到优先级的映射
         group_order = {v[0]: v[1] for v in TYPE_GROUPS.values()}
-        return dict(
-            sorted(groups.items(), key=lambda x: group_order.get(x[0], 99))
-        )
+        return dict(sorted(groups.items(), key=lambda x: group_order.get(x[0], 99)))
 
-    def get_commits_for_version(
-        self, tag: str | None = None, previous_tag: str | None = None
-    ) -> list[Commit]:
+    def get_commits_for_version(self, tag: str | None = None, previous_tag: str | None = None) -> list[Commit]:
         """获取指定版本的提交"""
         # 构建 git log 范围
         if previous_tag and tag:
@@ -749,7 +718,8 @@ class ChangelogGenerator:
 
         try:
             output = self._run_git(
-                "log", range_spec,
+                "log",
+                range_spec,
                 f"--format={GIT_LOG_FORMAT}{COMMIT_SEPARATOR}",
                 "--no-merges",
             )
@@ -759,8 +729,7 @@ class ChangelogGenerator:
         commits = [
             commit
             for block in output.split(COMMIT_SEPARATOR)
-            if block.strip()
-            and (commit := self._parse_commit(self._clean_commit_block(block)))
+            if block.strip() and (commit := self._parse_commit(self._clean_commit_block(block)))
         ]
 
         return self._filter_squash_commits(commits)
@@ -825,9 +794,7 @@ class ChangelogGenerator:
             return "## 未发布\n"
 
         date_str = date.strftime("%Y-%m-%d") if date else ""
-        version_clean = (
-            version.replace("tags/", "").replace("refs/tags/", "").lstrip("v")
-        )
+        version_clean = version.replace("tags/", "").replace("refs/tags/", "").lstrip("v")
         return f"## {version_clean} ({date_str})\n"
 
     def _format_commit_group(self, commits: list[Commit]) -> list[str]:
@@ -862,9 +829,7 @@ class ChangelogGenerator:
         2. 如果无法获取，只使用昵称（不加 @，避免链接到错误用户）
         3. 如果有 Co-authored-by，添加到括号中
         """
-        github_username = commit.github_username or self.user_cache.get_github_username(
-            commit.author, commit.email
-        )
+        github_username = commit.github_username or self.user_cache.get_github_username(commit.author, commit.email)
 
         # 只有确认是真实 GitHub 用户名时才使用 @ 前缀
         if github_username:
@@ -902,9 +867,7 @@ class ChangelogGenerator:
 
             # 获取 tag 的日期
             try:
-                date_str = self._run_git(
-                    "log", "-1", "--format=%ai", tag_hash
-                ).strip()
+                date_str = self._run_git("log", "-1", "--format=%ai", tag_hash).strip()
                 date = datetime.strptime(date_str, "%Y-%m-%d %H:%M:%S %z")
             except (subprocess.CalledProcessError, ValueError):
                 date = None
@@ -983,7 +946,7 @@ def _configure_stdio() -> None:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             try:
-                stream.reconfigure(encoding="utf-8", errors="replace") # type: ignore
+                stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore
             except (ValueError, OSError):
                 pass
 

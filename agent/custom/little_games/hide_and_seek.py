@@ -16,7 +16,6 @@ from agent.utils.param_utils import CustomActionParam
 
 @AgentServer.custom_action("HideSeekPoint")
 class HideSeekPointAction(CustomAction):
-
     def __init__(self):
         super().__init__()
         self.game_count = None
@@ -43,7 +42,7 @@ class HideSeekPointAction(CustomAction):
             return False
         # 是否是队长：队长要去NPC那边开本，队员不用干活
         is_leader = hide_team_type in ["单人匹配游戏", "组队匹配游戏（队长）", "组队私人游戏（队长，队伍人数须>=5）"]
-        # 是否是开黑模式：开黑模式直接点开始按钮，匹配模式要等待匹配到              
+        # 是否是开黑模式：开黑模式直接点开始按钮，匹配模式要等待匹配到
         is_private = hide_team_type in ["组队私人游戏（队长，队伍人数须>=5）", "组队私人游戏（队员）"]
 
         while not context.tasker.stopping:
@@ -52,13 +51,13 @@ class HideSeekPointAction(CustomAction):
             if max_game_count != 0 and max_game_count <= self.game_count:
                 logger.info(f"已成功躲猫猫了您所配置的{self.game_count}次，躲猫猫结束！")
                 return True
-            
+
             if is_leader:
                 # 确保到达躲猫猫的入口
                 has_entry = ensure_hide_entry(context)
                 if not has_entry:
                     return False
-            
+
             # 确保开始游戏 | 匹配/开黑模式
             has_next = ensure_into_game(context, is_leader, is_private)
             if not has_next:
@@ -74,11 +73,11 @@ class HideSeekPointAction(CustomAction):
 
             if is_leader:
                 # 多等待一会 | 对齐不同设备切换场景的加载速度
-                logger.info(f"等待 5 秒后进行下一轮躲猫猫...")
+                logger.info("等待 5 秒后进行下一轮躲猫猫...")
                 time.sleep(5)
 
             self.game_count += 1
-        
+
         logger.warning("躲猫猫任务已结束！")
         return True
 
@@ -150,7 +149,7 @@ def ensure_into_game(context: Context, is_leader: bool, is_private: bool, timeou
                 # 点击进入不思议的追逃游戏
                 context.tasker.controller.post_click(852, 400).wait()
                 time.sleep(2)
-    
+
     logger.error(f"等待躲猫猫对局超时或被手动停止：{timeout}")
     return False
 
@@ -172,7 +171,7 @@ def ensure_hide_entry(context: Context, timeout: int = 120) -> bool:
     while elapsed_time <= timeout and not context.tasker.stopping:
         elapsed_time = time.time() - start_time
         if check_is_entry(context):
-            logger.info(f"检测到已经到达躲猫猫的入口！")
+            logger.info("检测到已经到达躲猫猫的入口！")
             return True
         time.sleep(2)
     logger.error(f"超 {timeout} 秒未到达躲猫猫的入口！")
@@ -188,7 +187,7 @@ def ensure_for_end(context: Context, timeout: int = 1200) -> bool:
     while elapsed_time <= timeout and not context.tasker.stopping:
         elapsed_time = time.time() - start_time
         if wait_for_end(context):
-            logger.info(f"检测到躲猫猫游戏对局结束！")
+            logger.info("检测到躲猫猫游戏对局结束！")
             context.tasker.controller.post_click(639, 644).wait()
             time.sleep(3)
             context.tasker.controller.post_click(639, 644).wait()
@@ -220,7 +219,7 @@ def wait_for_end(context: Context):
         },
     )
     if ocr_result and ocr_result.hit:
-        logger.info(f"检测到躲猫猫游戏对局已结束")
+        logger.info("检测到躲猫猫游戏对局已结束")
         return True
     else:
         return False
@@ -235,26 +234,16 @@ def check_is_ready(context: Context, is_private: bool) -> bool:
         ocr_result: RecognitionDetail | None = context.run_recognition(
             "通用文字识别",
             img,
-            pipeline_override={
-                "通用文字识别": {
-                    "expected": ["确认"],
-                    "roi": [1128, 640, 58, 35]
-                }
-            },
+            pipeline_override={"通用文字识别": {"expected": ["确认"], "roi": [1128, 640, 58, 35]}},
         )
     else:
         ocr_result: RecognitionDetail | None = context.run_recognition(
             "通用文字识别",
             img,
-            pipeline_override={
-                "通用文字识别": {
-                    "expected": ["接受"],
-                    "roi": [1111, 602, 63, 31]
-                }
-            },
+            pipeline_override={"通用文字识别": {"expected": ["接受"], "roi": [1111, 602, 63, 31]}},
         )
     if ocr_result and ocr_result.hit:
-        logger.info(f"检测到准备按钮，准备进入躲猫猫...")
+        logger.info("检测到准备按钮，准备进入躲猫猫...")
         return True
     else:
         return False
@@ -288,7 +277,7 @@ def check_in_match(context: Context) -> bool:
     img = context.tasker.controller.post_screencap().wait().get()
     reg_result: RecognitionDetail | None = context.run_recognition("检测躲猫猫倒计时数字0", img)
     if reg_result and reg_result.hit:
-        logger.info(f"检测到已经在比赛中...")
+        logger.info("检测到已经在比赛中...")
         return True
     else:
         return False

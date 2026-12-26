@@ -123,10 +123,7 @@ class PluginLoader:
         missing_fields = [field for field in required_fields if field not in data]
 
         if missing_fields:
-            logger.error(
-                f"插件 {plugin_dir.name} 的 plugin.json 缺少必需字段: "
-                f"{', '.join(missing_fields)}"
-            )
+            logger.error(f"插件 {plugin_dir.name} 的 plugin.json 缺少必需字段: {', '.join(missing_fields)}")
             return None
 
         try:
@@ -137,9 +134,7 @@ class PluginLoader:
 
         pyz_path = plugin_dir / metadata.pyz_file
         if not pyz_path.exists():
-            logger.error(
-                f"插件 {metadata.name} 的 .pyz 文件不存在: {metadata.pyz_file}"
-            )
+            logger.error(f"插件 {metadata.name} 的 .pyz 文件不存在: {metadata.pyz_file}")
             return None
 
         if not self._check_system_requirements(metadata):
@@ -165,19 +160,13 @@ class PluginLoader:
             current_platform = sys.platform
 
             if required_platform == "windows" and not current_platform.startswith("win"):
-                logger.warning(
-                    f"插件 {metadata.name} 需要 Windows 平台，当前平台: {current_platform}"
-                )
+                logger.warning(f"插件 {metadata.name} 需要 Windows 平台，当前平台: {current_platform}")
                 return False
             elif required_platform == "linux" and current_platform != "linux":
-                logger.warning(
-                    f"插件 {metadata.name} 需要 Linux 平台，当前平台: {current_platform}"
-                )
+                logger.warning(f"插件 {metadata.name} 需要 Linux 平台，当前平台: {current_platform}")
                 return False
             elif required_platform == "darwin" and current_platform != "darwin":
-                logger.warning(
-                    f"插件 {metadata.name} 需要 macOS 平台，当前平台: {current_platform}"
-                )
+                logger.warning(f"插件 {metadata.name} 需要 macOS 平台，当前平台: {current_platform}")
                 return False
 
         if "min_python_version" in sys_req:
@@ -185,10 +174,7 @@ class PluginLoader:
             min_major, min_minor = map(int, min_version.split("."))
             current_version = f"{sys.version_info.major}.{sys.version_info.minor}"
             if (sys.version_info.major, sys.version_info.minor) < (min_major, min_minor):
-                logger.warning(
-                    f"插件 {metadata.name} 需要 Python {min_version}+，"
-                    f"当前版本: {current_version}"
-                )
+                logger.warning(f"插件 {metadata.name} 需要 Python {min_version}+，当前版本: {current_version}")
                 return False
 
         if "notes" in sys_req:
@@ -244,7 +230,7 @@ class PluginLoader:
 
         # 获取 deps/ 目录下所有 .whl 文件
         wheel_files = list(deps_dir.glob("*.whl"))
-        
+
         if not wheel_files:
             logger.debug(f"插件 {metadata.name} 的 deps/ 目录中没有 wheel 文件")
             return True
@@ -272,9 +258,7 @@ class PluginLoader:
             )
 
             if result.returncode != 0:
-                logger.error(
-                    f"插件 {metadata.name} 依赖安装失败:\n{result.stderr}"
-                )
+                logger.error(f"插件 {metadata.name} 依赖安装失败:\n{result.stderr}")
                 return False
 
             logger.info(f"插件 {metadata.name} 依赖安装成功")
@@ -327,9 +311,7 @@ class PluginLoader:
                 except Exception as e:
                     logger.error(f"插件 {metadata.name} 的 start() 调用失败: {e}")
 
-            logger.info(
-                f"插件加载成功: {metadata.display_name} v{metadata.version}"
-            )
+            logger.info(f"插件加载成功: {metadata.display_name} v{metadata.version}")
             return True
 
         except ImportError as e:
@@ -352,9 +334,7 @@ class PluginLoader:
         for metadata in plugins:
             if not self.install_dependencies(metadata):
                 results[metadata.name] = "deps_failed"
-                logger.warning(
-                    f"插件 {metadata.display_name} 因依赖安装失败而跳过加载"
-                )
+                logger.warning(f"插件 {metadata.display_name} 因依赖安装失败而跳过加载")
                 continue
 
             if self.load_plugin(metadata):

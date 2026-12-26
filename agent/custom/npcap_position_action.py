@@ -43,8 +43,7 @@ class GetPlayerPositionAction(CustomAction):
             return False
 
         logger.info(
-            f"坐标: ({pos.x:.2f}, {pos.y:.2f}, {pos.z:.2f}), "
-            f"朝向: {pos.dir:.4f} rad ({math.degrees(pos.dir):.1f}°)"
+            f"坐标: ({pos.x:.2f}, {pos.y:.2f}, {pos.z:.2f}), 朝向: {pos.dir:.4f} rad ({math.degrees(pos.dir):.1f}°)"
         )
         return True
 
@@ -63,10 +62,7 @@ class WatchPlayerPositionAction(CustomAction):
             return False
 
         def on_position(pos):
-            logger.info(
-                f"[回调] 坐标: ({pos.x:.2f}, {pos.y:.2f}, {pos.z:.2f}), "
-                f"朝向: {pos.dir:.4f} rad"
-            )
+            logger.info(f"[回调] 坐标: ({pos.x:.2f}, {pos.y:.2f}, {pos.z:.2f}), 朝向: {pos.dir:.4f} rad")
 
         plugin.on_position_update(on_position)
         logger.info("已注册坐标监听回调，持续 30 秒...")

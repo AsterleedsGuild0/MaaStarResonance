@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from functools import wraps
-from typing import Callable, Protocol, Any
+from typing import Any, Callable, Protocol
 
 from maa.context import Context
 from maa.custom_action import CustomAction

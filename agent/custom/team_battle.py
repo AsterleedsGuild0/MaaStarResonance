@@ -12,7 +12,6 @@ from agent.custom.general.power_saving_mode import exit_power_saving_mode
 from agent.logger import logger
 from agent.utils.param_utils import CustomActionParam, CustomActionParamError
 
-
 _IDLE_TIMEOUT = 3 * 24 * 3600
 _CONFIRM_TIMEOUT = 300
 _SETTLE_TIMEOUT = 20

@@ -70,10 +70,7 @@ class PluginRegistry:
             metadata=metadata,
         )
         self._plugins[name] = plugin_info
-        logger.debug(
-            f"插件已注册: {plugin_info.display_name} "
-            f"v{plugin_info.version} (by {plugin_info.author})"
-        )
+        logger.debug(f"插件已注册: {plugin_info.display_name} v{plugin_info.version} (by {plugin_info.author})")
 
     def is_available(self, name: str) -> bool:
         """检查插件是否可用。
@@ -121,9 +118,7 @@ class PluginRegistry:
         api_path = exports.get(api_name)
 
         if not api_path:
-            logger.warning(
-                f"插件 {plugin_name} 未导出 API: {api_name}"
-            )
+            logger.warning(f"插件 {plugin_name} 未导出 API: {api_name}")
             return None
 
         # 解析 API 路径 (例如: "packet_capture.PacketCapture")
@@ -136,9 +131,7 @@ class PluginRegistry:
 
             return obj
         except AttributeError as e:
-            logger.error(
-                f"无法从插件 {plugin_name} 获取 API {api_name}: {e}"
-            )
+            logger.error(f"无法从插件 {plugin_name} 获取 API {api_name}: {e}")
             return None
 
     def get_all_plugins(self) -> dict[str, PluginInfo]:

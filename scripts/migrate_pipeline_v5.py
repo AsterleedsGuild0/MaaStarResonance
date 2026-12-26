@@ -34,14 +34,14 @@ Pipeline JSON 迁移脚本 - 将旧版 is_sub/interrupt 转换为 v5.1 的 [Jump
     python migrate_pipeline_v5.py ./pipeline
 """
 
-import re
-import os
-import sys
-import shutil
 import argparse
+import os
+import re
+import shutil
+import sys
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
-from collections import OrderedDict
 
 
 def remove_jsonc_comments_for_parsing(text: str) -> str:
@@ -181,10 +181,7 @@ def format_array_value(value: list, indent: str = "    ", base_indent: str = "")
 
     if should_multiline:
         # 多行格式（紧凑风格）
-        lines = [
-            f"{base_indent}{indent}{json.dumps(item, ensure_ascii=False)}"
-            for item in value
-        ]
+        lines = [f"{base_indent}{indent}{json.dumps(item, ensure_ascii=False)}" for item in value]
         # 为非最后一个元素添加逗号
         for i in range(len(lines) - 1):
             lines[i] += ","
@@ -284,10 +281,7 @@ def rebuild_json_with_comments(
                 )
 
             # 2. 删除 interrupt 字段（删除整行，包括前导空白和换行符）
-            if (
-                "interrupt" in original_node_data
-                and "interrupt" not in migrated_node_data
-            ):
+            if "interrupt" in original_node_data and "interrupt" not in migrated_node_data:
                 # 数组格式 interrupt: [...] （支持多行数组）
                 # 情况1: 有尾逗号（不是最后一个字段）
                 modified_node_text = re.sub(
@@ -344,9 +338,7 @@ def rebuild_json_with_comments(
                             inline_comment = next_line_match.group(3) or ""
 
                             # 生成格式化的数组值
-                            new_next_str = format_array_value(
-                                new_next, indent, field_indent
-                            )
+                            new_next_str = format_array_value(new_next, indent, field_indent)
 
                             # 构建新的字段文本
                             if "\n" in new_next_str:
@@ -373,9 +365,7 @@ def rebuild_json_with_comments(
                             field_indent = header_match.group(2)
 
                             # 生成格式化的数组值
-                            new_next_str = format_array_value(
-                                new_next, indent, field_indent
-                            )
+                            new_next_str = format_array_value(new_next, indent, field_indent)
 
                             # 构建新字段
                             if "\n" in new_next_str:
@@ -384,9 +374,7 @@ def rebuild_json_with_comments(
                                 new_field = f'{field_indent}"next": {new_next_str},\n'
 
                             modified_node_text = (
-                                modified_node_text[:insert_pos]
-                                + new_field
-                                + modified_node_text[insert_pos:]
+                                modified_node_text[:insert_pos] + new_field + modified_node_text[insert_pos:]
                             )
 
             # 4. 更新 on_error 字段
@@ -415,9 +403,7 @@ def rebuild_json_with_comments(
                         inline_comment = on_error_match.group(3) or ""
 
                         # 生成格式化的数组值
-                        new_on_error_str = format_array_value(
-                            new_on_error, indent, field_indent
-                        )
+                        new_on_error_str = format_array_value(new_on_error, indent, field_indent)
 
                         # 构建新的字段文本
                         if "\n" in new_on_error_str:
@@ -437,11 +423,7 @@ def rebuild_json_with_comments(
                 # 清理多余的连续空行（最多保留一个）
                 cleaned_text = re.sub(r"\n{3,}", "\n\n", modified_node_text)
 
-                result_text = (
-                    result_text[:node_start_pos]
-                    + cleaned_text
-                    + result_text[node_end_pos:]
-                )
+                result_text = result_text[:node_start_pos] + cleaned_text + result_text[node_end_pos:]
 
             # 只处理第一个匹配
             break
@@ -493,9 +475,7 @@ JUMPBACK_PREFIX = "[JumpBack]"
 
 def add_prefix_to_nodes(nodes: list, prefix: str) -> list:
     """给节点列表中的所有节点添加前缀"""
-    return [
-        f"{prefix}{node}" if not node.startswith(prefix) else node for node in nodes
-    ]
+    return [f"{prefix}{node}" if not node.startswith(prefix) else node for node in nodes]
 
 
 def add_prefix_to_specific_nodes(nodes: list, target_nodes: set, prefix: str) -> list:
@@ -546,20 +526,14 @@ def migrate_node(node_data: dict, is_sub_nodes: set) -> tuple[dict, list]:
 
             # 1. 给 next 中引用 is_sub 节点的情况添加前缀
             if is_sub_nodes:
-                new_next_list = add_prefix_to_specific_nodes(
-                    next_list, is_sub_nodes, JUMPBACK_PREFIX
-                )
+                new_next_list = add_prefix_to_specific_nodes(next_list, is_sub_nodes, JUMPBACK_PREFIX)
                 if next_list != new_next_list:
-                    changes.append(
-                        f"  - next 中的 is_sub 节点加 [JumpBack] 前缀: {next_list} -> {new_next_list}"
-                    )
+                    changes.append(f"  - next 中的 is_sub 节点加 [JumpBack] 前缀: {next_list} -> {new_next_list}")
                     next_list = new_next_list
 
             # 2. 合并 interrupt 到 next（带 [JumpBack] 前缀）
             if interrupt_list:
-                prefixed_interrupt = add_prefix_to_nodes(
-                    interrupt_list, JUMPBACK_PREFIX
-                )
+                prefixed_interrupt = add_prefix_to_nodes(interrupt_list, JUMPBACK_PREFIX)
                 next_list.extend(prefixed_interrupt)
                 changes.append(
                     f"  - interrupt {interrupt_list} -> 合并到 next (加 [JumpBack] 前缀): {prefixed_interrupt}"
@@ -574,19 +548,13 @@ def migrate_node(node_data: dict, is_sub_nodes: set) -> tuple[dict, list]:
             # 处理 on_error 字段中引用 is_sub 节点的情况
             on_error_list = ensure_list(value)
             if is_sub_nodes:
-                new_on_error_list = add_prefix_to_specific_nodes(
-                    on_error_list, is_sub_nodes, JUMPBACK_PREFIX
-                )
+                new_on_error_list = add_prefix_to_specific_nodes(on_error_list, is_sub_nodes, JUMPBACK_PREFIX)
                 if on_error_list != new_on_error_list:
                     changes.append(
                         f"  - on_error 中的 is_sub 节点加 [JumpBack] 前缀: {on_error_list} -> {new_on_error_list}"
                     )
                     on_error_list = new_on_error_list
-            result[key] = (
-                list_to_value(on_error_list, keep_array=True)
-                if on_error_list
-                else value
-            )
+            result[key] = list_to_value(on_error_list, keep_array=True) if on_error_list else value
         else:
             # 其他字段直接复制
             result[key] = value
@@ -595,9 +563,7 @@ def migrate_node(node_data: dict, is_sub_nodes: set) -> tuple[dict, list]:
     if has_interrupt and interrupt_list and "next" not in result:
         prefixed_interrupt = add_prefix_to_nodes(interrupt_list, JUMPBACK_PREFIX)
         result["next"] = list_to_value(prefixed_interrupt, keep_array=True)
-        changes.append(
-            f"  - interrupt {interrupt_list} -> 新建 next (加 [JumpBack] 前缀): {prefixed_interrupt}"
-        )
+        changes.append(f"  - interrupt {interrupt_list} -> 新建 next (加 [JumpBack] 前缀): {prefixed_interrupt}")
 
     return result, changes
 
@@ -664,9 +630,7 @@ def migrate_pipeline_file(
 
         # 使用保留注释的方式写入迁移后的数据
         with open(file_path, "w", encoding="utf-8", newline="\n") as f:
-            result_text = rebuild_json_with_comments(
-                content, data, migrated_data, original_indent
-            )
+            result_text = rebuild_json_with_comments(content, data, migrated_data, original_indent)
             f.write(result_text)
             if not result_text.endswith("\n"):
                 f.write("\n")
@@ -726,9 +690,7 @@ def main():
         description="将旧版 pipeline JSON 的 is_sub/interrupt 转换为 v5.1 的 [JumpBack] 前缀格式"
     )
     parser.add_argument("directory", help="包含 pipeline JSON 文件的目录路径")
-    parser.add_argument(
-        "--dry-run", action="store_true", help="仅显示将要进行的更改，不实际修改文件"
-    )
+    parser.add_argument("--dry-run", action="store_true", help="仅显示将要进行的更改，不实际修改文件")
     parser.add_argument("--backup", action="store_true", help="在修改前备份原文件")
 
     args = parser.parse_args()
@@ -755,9 +717,7 @@ def main():
     global_is_sub_nodes = collect_all_is_sub_nodes(json_files)
 
     if global_is_sub_nodes:
-        print(
-            f"发现 {len(global_is_sub_nodes)} 个全局 is_sub 节点: {sorted(global_is_sub_nodes)}"
-        )
+        print(f"发现 {len(global_is_sub_nodes)} 个全局 is_sub 节点: {sorted(global_is_sub_nodes)}")
     else:
         print("未发现任何 is_sub 节点")
 
@@ -768,15 +728,9 @@ def main():
 
     # 第二遍：使用全局 is_sub 节点集合迁移所有文件
     for json_file in json_files:
-        relative_path = (
-            json_file.relative_to(directory)
-            if json_file.is_relative_to(directory)
-            else json_file
-        )
+        relative_path = json_file.relative_to(directory) if json_file.is_relative_to(directory) else json_file
 
-        has_changes, changes = migrate_pipeline_file(
-            json_file, global_is_sub_nodes, args.dry_run, args.backup
-        )
+        has_changes, changes = migrate_pipeline_file(json_file, global_is_sub_nodes, args.dry_run, args.backup)
 
         if has_changes:
             modified_count += 1

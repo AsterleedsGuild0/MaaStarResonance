@@ -17,7 +17,6 @@ from agent.utils.param_utils import CustomActionParam
 
 @AgentServer.custom_action("LaserSpinPoint")
 class LaserSpinPointAction(CustomAction):
-
     def __init__(self):
         super().__init__()
         self.game_count = None
@@ -59,7 +58,6 @@ class LaserSpinPointAction(CustomAction):
                 time.sleep(1)
             self.is_first_time = False
 
-
             # 确保进入镭射回旋
             has_next = ensure_into_spin(context)
             if not has_next:
@@ -79,7 +77,7 @@ class LaserSpinPointAction(CustomAction):
                     time.sleep(6)
                     break
                 time.sleep(5)
-            
+
             self.game_count += 1
 
         logger.warning("镭射回旋任务已结束！")
@@ -127,7 +125,7 @@ def ensure_spin_entry(context: Context, timeout: int = 120) -> bool:
     while elapsed_time <= timeout and not context.tasker.stopping:
         elapsed_time = time.time() - start_time
         if check_is_entry(context):
-            logger.info(f"检测到已经到达镭射回旋的入口！")
+            logger.info("检测到已经到达镭射回旋的入口！")
             return True
         time.sleep(2)
     logger.error(f"超 {timeout} 秒未到达镭射回旋的入口 或 小游戏暂未开启！")
@@ -150,7 +148,7 @@ def check_is_entry(context: Context) -> bool:
         },
     )
     if ocr_result and ocr_result.hit:
-        logger.info(f"检测到已经到达镭射回旋的入口！")
+        logger.info("检测到已经到达镭射回旋的入口！")
         return True
     else:
         return False

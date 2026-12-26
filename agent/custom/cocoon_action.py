@@ -6,7 +6,7 @@ from maa.custom_action import CustomAction
 
 from agent.attach.common_attach import get_need_cocoon_name
 from agent.constant.map_point import NAVIGATE_DATA
-from agent.custom.general.move_battle import mount_vehicle, auto_attack
+from agent.custom.general.move_battle import auto_attack, mount_vehicle
 from agent.custom.general.power_saving_mode import exit_power_saving_mode
 from agent.custom.general.world_line_switcher import switch_line
 from agent.custom.teleport_action import teleport_or_navigate
@@ -15,7 +15,6 @@ from agent.logger import logger
 
 @AgentServer.custom_action("CocoonAction")
 class CocoonActionAction(CustomAction):
-
     @exit_power_saving_mode()
     def run(
         self,
@@ -115,7 +114,7 @@ def ensure_cocoon_entry(context: Context, timeout: int = 120) -> bool:
         is_arrive = context.run_recognition("检测是否到达茧的入口", img)
         if is_arrive and is_arrive.hit:
             del is_arrive, img
-            logger.info(f"检测到已经到达茧的入口！")
+            logger.info("检测到已经到达茧的入口！")
             return True
         del is_arrive, img
         time.sleep(2)

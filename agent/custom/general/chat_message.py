@@ -6,8 +6,15 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context, RecognitionDetail
 from maa.custom_action import CustomAction
 
-from agent.attach.chat_message_attach import get_chat_channel, get_chat_loop_interval, get_chat_loop_limit, \
-    get_chat_message_content, get_chat_channel_id_list, get_chat_message_need_team, get_full_team_force_send
+from agent.attach.chat_message_attach import (
+    get_chat_channel,
+    get_chat_channel_id_list,
+    get_chat_loop_interval,
+    get_chat_loop_limit,
+    get_chat_message_content,
+    get_chat_message_need_team,
+    get_full_team_force_send,
+)
 from agent.constant.key_event import ANDROID_KEY_EVENT_DATA
 from agent.constant.world_channel import CHANNEL_DATA
 from agent.custom.general.general import default_ensure_main_page
@@ -18,7 +25,6 @@ from agent.logger import logger
 # 循环发送聊天频道消息
 @AgentServer.custom_action("SendMessageLoop")
 class SendMessageLoopAction(CustomAction):
-
     def run(
         self,
         context: Context,
@@ -37,7 +43,6 @@ class SendMessageLoopAction(CustomAction):
 # 发送聊天频道消息
 @AgentServer.custom_action("SendMessage")
 class SendMessageAction(CustomAction):
-
     def run(
         self,
         context: Context,
@@ -47,7 +52,7 @@ class SendMessageAction(CustomAction):
 
 
 # 发送循环消息
-def send_message_loop(context: Context, loop_interval, limit, check_interval = 2) -> bool:
+def send_message_loop(context: Context, loop_interval, limit, check_interval=2) -> bool:
     """
     发送循环消息
 
@@ -132,9 +137,7 @@ def send_message(context: Context) -> bool:
         world_chat: RecognitionDetail | None = context.run_recognition(
             "通用文字识别",
             img,
-            pipeline_override={
-                "通用文字识别": {"expected": channel_name, "roi": [x, y, w, h]}
-            },
+            pipeline_override={"通用文字识别": {"expected": channel_name, "roi": [x, y, w, h]}},
         )
         if world_chat and world_chat.hit:
             need_next = True
@@ -145,7 +148,7 @@ def send_message(context: Context) -> bool:
         logger.error(f"未检测到 {channel_name} 频道，无法发送消息")
         context.run_action("ESC")
         return False
-        
+
     # 点击对应文字的中间位置
     point_x = int(x + w / 2)
     point_y = int(y + h / 2)
@@ -169,16 +172,12 @@ def send_message(context: Context) -> bool:
         context.tasker.controller.post_click(275, 680).wait()
         # 6. 输入内容
         time.sleep(2)
-        context.run_action("输入聊天框内容", pipeline_override={
-            "输入聊天框内容": {
-                "action": {
-                    "type": "InputText",
-                    "param": {
-                        "input_text": message_content
-                    }
-                }
-            }
-        })
+        context.run_action(
+            "输入聊天框内容",
+            pipeline_override={
+                "输入聊天框内容": {"action": {"type": "InputText", "param": {"input_text": message_content}}}
+            },
+        )
         # 7. 点击确定按钮
         time.sleep(2)
         context.tasker.controller.post_click(1217, 668).wait()
@@ -217,16 +216,14 @@ def change_channel(channel_id: str, channel_id_dict: dict, context: Context, int
     # 没有频道ID字典 | 说明不是世界频道直接进行下一步
     if not channel_id_dict:
         return True
-    
+
     # 检测切换前的频道ID
     time.sleep(2)
     img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
     old_channel: RecognitionDetail | None = context.run_recognition(
         "通用文字识别",
         img,
-        pipeline_override={
-            "通用文字识别": {"expected": "[0-9]+", "roi": [234, 22, 75, 32]}
-        },
+        pipeline_override={"通用文字识别": {"expected": "[0-9]+", "roi": [234, 22, 75, 32]}},
     )
     if not old_channel or not old_channel.hit:
         logger.warning("无法识别到切换前的频道ID，将跳过此次发送！")
@@ -257,24 +254,20 @@ def change_channel(channel_id: str, channel_id_dict: dict, context: Context, int
     switch_result: RecognitionDetail | None = context.run_recognition(
         "通用文字识别",
         img,
-        pipeline_override={
-            "通用文字识别": {"expected": "OK", "roi": [339, 191, 40, 35]}
-        },
+        pipeline_override={"通用文字识别": {"expected": "OK", "roi": [339, 191, 40, 35]}},
     )
     if not switch_result or not switch_result.hit:
         logger.warning(f"聊天世界频道: {channel_id} 识别切换频道按钮失败，将跳过此次发送！")
         return False
     context.tasker.controller.post_click(359, 208).wait()
-    
+
     # 检测切换后的频道ID
     time.sleep(2)
     img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
     new_channel: RecognitionDetail | None = context.run_recognition(
         "通用文字识别",
         img,
-        pipeline_override={
-            "通用文字识别": {"expected": "[0-9]+", "roi": [234, 22, 75, 32]}
-        },
+        pipeline_override={"通用文字识别": {"expected": "[0-9]+", "roi": [234, 22, 75, 32]}},
     )
     if not new_channel or not new_channel.hit:
         logger.warning("无法识别到切换后频道ID，可能识别有误，但仍将继续完成此次发送！")
@@ -316,7 +309,7 @@ def get_team_info(context: Context, force_send: bool = False) -> tuple[int, int,
     clan_members_button: RecognitionDetail | None = context.run_recognition("检测协会成员列表按钮", img)
     if not clan_members_button or not clan_members_button.hit:
         logger.error("未检测到协会成员列表按钮!")
-        return 0, 0, ''
+        return 0, 0, ""
     context.tasker.controller.post_click(46, 185).wait()
 
     # 点击协会成员列表的第一个人：就是自己 | 这里等待5秒，因为服务器可能很卡
@@ -329,34 +322,32 @@ def get_team_info(context: Context, force_send: bool = False) -> tuple[int, int,
     team_number: RecognitionDetail | None = context.run_recognition(
         "通用文字识别",
         img,
-        pipeline_override={
-            "通用文字识别": {"expected": "[0-9]+ */ *[0-9]+.*", "roi": [596, 327, 162, 20]}
-        },
+        pipeline_override={"通用文字识别": {"expected": "[0-9]+ */ *[0-9]+.*", "roi": [596, 327, 162, 20]}},
     )
     if not team_number or not team_number.hit:
         logger.error("未检测到个人名片中的队伍信息")
-        return 0, 0, ''
+        return 0, 0, ""
 
     # 解析并返回
     team_number_str = team_number.best_result.text  # type: ignore
     # 再次正则解析
-    search = re.search(r'([0-9]+) */ *([0-9]+)(.*)', team_number_str)
+    search = re.search(r"([0-9]+) */ *([0-9]+)(.*)", team_number_str)
     if not search:
         logger.error("未检测到个人名片中的队伍信息")
-        return 0, 0, ''
+        return 0, 0, ""
     current, total, team_name = int(search.group(1).strip()), int(search.group(2).strip()), search.group(3).strip()
     logger.info(f"队伍名：{team_name} | 队伍人数：{current} / {total}")
 
     if not force_send and current >= total:
         logger.warning("当前队伍人数已满，将跳过此次发送消息！")
-        return 0, 0, ''
+        return 0, 0, ""
 
     time.sleep(2)
     default_ensure_main_page(context, strict=False)
     return current, total, team_name
 
 
-def handle_message(raw_msg: str, current_num: int = 0, total_num: int = 0, team_name: str = '') -> str:
+def handle_message(raw_msg: str, current_num: int = 0, total_num: int = 0, team_name: str = "") -> str:
     """
     处理发送消息的变量替换
 

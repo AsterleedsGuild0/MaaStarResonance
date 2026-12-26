@@ -1,7 +1,8 @@
-from typing import cast, Any, List, Tuple
+from typing import Any, List, Tuple, cast
 
 import numpy
 from rapidfuzz import fuzz, process
+
 
 def get_best_match_single(query: str, choices: List[str], score_threshold: float = 60) -> str | None:
     """
@@ -19,12 +20,7 @@ def get_best_match_single(query: str, choices: List[str], score_threshold: float
         return None
 
     # 计算 query 与所有候选的相似度 [len(choices)]
-    scores = process.cdist(
-        queries=[query],
-        choices=choices,
-        scorer=cast(Any, fuzz.ratio),
-        dtype=numpy.float32
-    )[0]
+    scores = process.cdist(queries=[query], choices=choices, scorer=cast(Any, fuzz.ratio), dtype=numpy.float32)[0]
 
     # 找到最高分及其索引
     best_idx = int(numpy.argmax(scores))
@@ -52,12 +48,7 @@ def get_best_match_with_score(query: str, choices: List[str], score_threshold: f
     if not choices or not query.strip():
         return None
 
-    scores = process.cdist(
-        queries=[query],
-        choices=choices,
-        scorer=cast(Any, fuzz.ratio),
-        dtype=numpy.float32
-    )[0]
+    scores = process.cdist(queries=[query], choices=choices, scorer=cast(Any, fuzz.ratio), dtype=numpy.float32)[0]
 
     best_idx = int(numpy.argmax(scores))
     best_score = float(scores[best_idx])
@@ -83,12 +74,7 @@ def get_best_match_batch(queries: List[str], choices: List[str], score_threshold
     if not choices or not queries:
         return [None] * len(queries)
 
-    scores_matrix = process.cdist(
-        queries=queries,
-        choices=choices,
-        scorer=cast(Any, fuzz.ratio),
-        dtype=numpy.float32
-    )
+    scores_matrix = process.cdist(queries=queries, choices=choices, scorer=cast(Any, fuzz.ratio), dtype=numpy.float32)
 
     results = []
     for i, scores in enumerate(scores_matrix):
@@ -99,7 +85,9 @@ def get_best_match_batch(queries: List[str], choices: List[str], score_threshold
     return results
 
 
-def get_best_match_batch_with_score(queries: List[str], choices: List[str], score_threshold: float = 60) -> List[Tuple[str, float] | None]:
+def get_best_match_batch_with_score(
+    queries: List[str], choices: List[str], score_threshold: float = 60
+) -> List[Tuple[str, float] | None]:
     """
     Fuzzy 匹配多个 query 到候选列表，分别返回分数最高的候选项（带分数）
 
@@ -114,12 +102,7 @@ def get_best_match_batch_with_score(queries: List[str], choices: List[str], scor
     if not choices or not queries:
         return [None] * len(queries)
 
-    scores_matrix = process.cdist(
-        queries=queries,
-        choices=choices,
-        scorer=cast(Any, fuzz.ratio),
-        dtype=numpy.float32
-    )
+    scores_matrix = process.cdist(queries=queries, choices=choices, scorer=cast(Any, fuzz.ratio), dtype=numpy.float32)
 
     results = []
     for i, scores in enumerate(scores_matrix):

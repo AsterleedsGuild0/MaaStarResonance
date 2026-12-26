@@ -6,8 +6,13 @@ from maa.context import Context, RecognitionDetail, Rect
 from maa.custom_action import CustomAction
 from rapidfuzz import fuzz
 
-from agent.attach.common_attach import get_area_change_timeout, get_dest_navi_map, get_dest_navigate_point, \
-    get_dest_tele_map, get_dest_tele_point
+from agent.attach.common_attach import (
+    get_area_change_timeout,
+    get_dest_navi_map,
+    get_dest_navigate_point,
+    get_dest_tele_map,
+    get_dest_tele_point,
+)
 from agent.constant.key_event import ANDROID_KEY_EVENT_DATA
 from agent.constant.map_point import MAP_POINT_DATA, NAVIGATE_DATA
 from agent.custom.general.power_saving_mode import exit_power_saving_mode
@@ -16,7 +21,6 @@ from agent.logger import logger
 
 @AgentServer.custom_action("TeleportPoint")
 class TeleportPointAction(CustomAction):
-
     @exit_power_saving_mode()
     def run(
         self,
@@ -34,7 +38,6 @@ class TeleportPointAction(CustomAction):
 
 @AgentServer.custom_action("NavigatePoint")
 class NavigatePointAction(CustomAction):
-
     @exit_power_saving_mode()
     def run(
         self,
@@ -50,10 +53,12 @@ class NavigatePointAction(CustomAction):
         return teleport_or_navigate(context, dest_map, dest_navigate_point, "导航", NAVIGATE_DATA)
 
 
-def teleport_or_navigate(context: Context, dest_map: str | None, dest_point: str, type_str: str, point_data: dict) -> bool:
+def teleport_or_navigate(
+    context: Context, dest_map: str | None, dest_point: str, type_str: str, point_data: dict
+) -> bool:
     """
     传送 或者 导航
-    
+
     Args:
         context: 控制器上下文
         dest_map: 目的地图 (不传会尝试根据 目的地点 去自动反查，查不到会返回：暂不支持的地图)
@@ -66,7 +71,7 @@ def teleport_or_navigate(context: Context, dest_map: str | None, dest_point: str
     """
     # 0. 基本参数判断
     if not point_data:
-        logger.error(f"地点数据缺失！")
+        logger.error("地点数据缺失！")
         return False
     if dest_map is None and dest_point is not None:
         # 目的地点不为空，但目的地图为空：自动判断地图
@@ -102,10 +107,7 @@ def teleport_or_navigate(context: Context, dest_map: str | None, dest_point: str
 
     # 3. 判断是否可以直接过去
     img = context.tasker.controller.post_screencap().wait().get()
-    is_direct_tp: RecognitionDetail | None = context.run_recognition(
-        f"图片识别地点是否可以直接{type_str}",
-        img
-    )
+    is_direct_tp: RecognitionDetail | None = context.run_recognition(f"图片识别地点是否可以直接{type_str}", img)
     if is_direct_tp and not is_direct_tp.hit:
         # 3.1 不能直接过去：继续选择地点
         logger.info("无法直接过去，可能是图标重合，继续选择")
@@ -121,7 +123,7 @@ def teleport_or_navigate(context: Context, dest_map: str | None, dest_point: str
             },
         )
         if not ocr_result or not ocr_result.hit:
-            logger.error(f"无法识别到地点名字")
+            logger.error("无法识别到地点名字")
             return False
 
         # 匹配图标名优先用别称
@@ -132,7 +134,9 @@ def teleport_or_navigate(context: Context, dest_map: str | None, dest_point: str
             item.score = score  # type: ignore
         # 重新根据匹配分数排序
         sorted_items = sorted(
-            ocr_result.all_results, key=lambda obj: obj.score, reverse=True  # type: ignore
+            ocr_result.all_results,
+            key=lambda obj: obj.score,
+            reverse=True,  # type: ignore
         )
         item = sorted_items[0]
         rect = Rect(*item.box)  # type: ignore
@@ -144,9 +148,7 @@ def teleport_or_navigate(context: Context, dest_map: str | None, dest_point: str
         time.sleep(2)
         # 再次判断是否可以直接过去
         img = context.tasker.controller.post_screencap().wait().get()
-        is_direct_tp: RecognitionDetail | None = context.run_recognition(
-            f"图片识别地点是否可以直接{type_str}", img
-        )
+        is_direct_tp: RecognitionDetail | None = context.run_recognition(f"图片识别地点是否可以直接{type_str}", img)
         if not is_direct_tp or not is_direct_tp.hit:
             logger.error(f"{type_str}失败：无法找到{type_str}按钮")
             return False
@@ -172,7 +174,7 @@ def teleport_or_navigate(context: Context, dest_map: str | None, dest_point: str
         area_change_result: RecognitionDetail | None = context.run_recognition("图片识别是否在主页面", img)
         if area_change_result and area_change_result.hit:
             del area_change_result, img
-            logger.info(f"检测到已经成功切换场景，传送已完成，如果是导航请自行等待到达目的地点！")
+            logger.info("检测到已经成功切换场景，传送已完成，如果是导航请自行等待到达目的地点！")
             return True
         del area_change_result, img
         time.sleep(2)
@@ -209,9 +211,7 @@ def switch_map(context: Context, dest_map: str) -> bool:
     ocr_result: RecognitionDetail | None = context.run_recognition(
         "通用文字识别",
         img,
-        pipeline_override={
-            "通用文字识别": {"expected": dest_map, "roi": [13, 288, 246, 341]}
-        },
+        pipeline_override={"通用文字识别": {"expected": dest_map, "roi": [13, 288, 246, 341]}},
     )
     if not ocr_result or not ocr_result.hit:
         # 5. 第一次识别失败：说明地图可能比较多，需要滚动一下再次识别
@@ -221,9 +221,7 @@ def switch_map(context: Context, dest_map: str) -> bool:
         ocr_result: RecognitionDetail | None = context.run_recognition(
             "通用文字识别",
             img,
-            pipeline_override={
-                "通用文字识别": {"expected": dest_map, "roi": [13, 288, 246, 341]}
-            },
+            pipeline_override={"通用文字识别": {"expected": dest_map, "roi": [13, 288, 246, 341]}},
         )
         if not ocr_result or not ocr_result.hit:
             logger.error("两次识别后还是无法识别到地图名字，地图切换失败！")

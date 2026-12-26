@@ -23,14 +23,11 @@ class AndroidPackagingTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.project = self.root / "project"
-        self.config = json.loads(
-            (PROJECT_ROOT / "android/build-config.json").read_text(encoding="utf-8")
-        )
+        self.config = json.loads((PROJECT_ROOT / "android/build-config.json").read_text(encoding="utf-8"))
         self.write("android/build-config.json", json.dumps(self.config))
         self.write(
             "pyproject.toml",
-            '[project]\nversion = "0.12.0"\ndependencies = '
-            + json.dumps([f"maafw=={self.config['maafw']}"]),
+            '[project]\nversion = "0.12.0"\ndependencies = ' + json.dumps([f"maafw=={self.config['maafw']}"]),
         )
         self.write("requirements-android.txt", f"maafw=={self.config['maafw']}\n")
         self.interface = {
@@ -76,17 +73,11 @@ class AndroidPackagingTests(unittest.TestCase):
             '{"鱼": "鲈鱼"}',
         )
         for model in ("det.onnx", "rec.onnx", "keys.txt"):
-            self.assertEqual(
-                (payload / "resource/base/model/ocr" / model).read_text(), model
-            )
+            self.assertEqual((payload / "resource/base/model/ocr" / model).read_text(), model)
         profile = json.loads((output / "profile.json").read_text(encoding="utf-8"))
         self.assertEqual(profile["agent"]["abi"], ["arm64-v8a"])
-        self.assertEqual(
-            (output / profile["app"]["icon"]).read_text(), "project-icon"
-        )
-        startup = json.loads(
-            (payload / "resource/base/pipeline/android_start.json").read_text(encoding="utf-8")
-        )
+        self.assertEqual((output / profile["app"]["icon"]).read_text(), "project-icon")
+        startup = json.loads((payload / "resource/base/pipeline/android_start.json").read_text(encoding="utf-8"))
         self.assertEqual(
             startup[START_NODE]["action"],
             {"type": "StartApp", "param": {"package": self.config["gamePackage"]}},
@@ -141,9 +132,7 @@ class AndroidPackagingTests(unittest.TestCase):
                 "rapidfuzz-3.14.3.dist-info/WHEEL",
                 "Root-Is-Purelib: true\nTag: py3-none-any\n",
             )
-            archive.writestr(
-                "rapidfuzz-3.14.3.dist-info/METADATA", "Name: RapidFuzz\nVersion: 3.14.3\n"
-            )
+            archive.writestr("rapidfuzz-3.14.3.dist-info/METADATA", "Name: RapidFuzz\nVersion: 3.14.3\n")
             archive.writestr("rapidfuzz/fuzz_cpp.so", b"host-native-library")
         with self.assertRaisesRegex(ValueError, "pure Python wheel"):
             verify_pure_wheel(wheel, "3.14.3")
@@ -151,7 +140,8 @@ class AndroidPackagingTests(unittest.TestCase):
     def test_rejects_wrong_core_even_with_valid_archive_checksum(self):
         path = self.root / "core.tar.gz"
         manifest = {
-            "abi": "arm64-v8a", "python": self.config["agentCore"]["python"],
+            "abi": "arm64-v8a",
+            "python": self.config["agentCore"]["python"],
             "provides": {"maafw": "5.12.3", "numpy": "2.3.2", "strenum": "0.4.15"},
         }
         data = json.dumps(manifest).encode()
@@ -168,28 +158,25 @@ class AndroidPackagingTests(unittest.TestCase):
 
     def test_rejects_debug_certificate_and_stale_apk_version(self):
         package = "io.github.asterleedsguild0.maastarresonance"
-        badging = (
-            f"package: name='{package}' versionCode='10101' versionName='0.12.0-ci.1'\n"
-            "minSdkVersion:'29'\n"
-        )
+        badging = f"package: name='{package}' versionCode='10101' versionName='0.12.0-ci.1'\nminSdkVersion:'29'\n"
         signing = "Signer #1 certificate SHA-256 digest: " + "a" * 64
         with self.assertRaisesRegex(ValueError, "configured keystore certificate"):
             verify_install_metadata(badging, signing, package, "0.12.0-ci.1", 10101, "b" * 64)
         with self.assertRaisesRegex(ValueError, "version does not match"):
             verify_install_metadata(badging, signing, package, "0.12.0-ci.2", 10102, "a" * 64)
-        upstream_badging = badging.replace(
-            package, "com.aliothmoon.maafw.maastarresonance"
-        )
+        upstream_badging = badging.replace(package, "com.aliothmoon.maafw.maastarresonance")
         with self.assertRaises(ValueError):
-            verify_install_metadata(
-                upstream_badging, signing, package, "0.12.0-ci.1", 10101, "a" * 64
-            )
+            verify_install_metadata(upstream_badging, signing, package, "0.12.0-ci.1", 10101, "a" * 64)
         for minimum in ("minSdkVersion:'28'", ""):
             with self.subTest(minimum=minimum):
                 with self.assertRaisesRegex(ValueError, "Android 10 or newer"):
                     verify_install_metadata(
                         badging.replace("minSdkVersion:'29'", minimum),
-                        signing, package, "0.12.0-ci.1", 10101, "a" * 64,
+                        signing,
+                        package,
+                        "0.12.0-ci.1",
+                        10101,
+                        "a" * 64,
                     )
 
 

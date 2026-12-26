@@ -17,7 +17,6 @@ from agent.utils.param_utils import CustomActionParam
 
 @AgentServer.custom_action("BeatChenMinPoint")
 class BeatChenMinPointAction(CustomAction):
-
     def __init__(self):
         super().__init__()
         self.beat_count = None
@@ -77,7 +76,7 @@ class BeatChenMinPointAction(CustomAction):
             while wait_count < 14 and not context.tasker.stopping:
                 wait_count += 1
                 time.sleep(5)
-            
+
             self.beat_count += 1
 
         logger.warning("暴打陈敏已结束！")
@@ -160,7 +159,7 @@ def ensure_chen_entry(context: Context, timeout: int = 120) -> bool:
     while elapsed_time <= timeout and not context.tasker.stopping:
         elapsed_time = time.time() - start_time
         if check_is_entry(context):
-            logger.info(f"检测到已经到达暴打陈敏的入口！")
+            logger.info("检测到已经到达暴打陈敏的入口！")
             return True
         time.sleep(2)
     logger.error(f"超 {timeout} 秒未到达暴打陈敏的入口！")
@@ -183,7 +182,7 @@ def check_is_entry(context: Context) -> bool:
         },
     )
     if ocr_result and ocr_result.hit:
-        logger.info(f"检测到已经到达暴打陈敏的入口！")
+        logger.info("检测到已经到达暴打陈敏的入口！")
         return True
     else:
         return False

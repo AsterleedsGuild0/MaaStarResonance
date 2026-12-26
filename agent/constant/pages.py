@@ -1,9 +1,9 @@
 """页面识别相关常量和工具类。"""
 
 from enum import Enum
-from typing import Optional, List
-import numpy
+from typing import List, Optional
 
+import numpy
 from maa.context import Context
 
 from agent.logger import logger

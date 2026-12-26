@@ -6,8 +6,12 @@ from maa.agent.agent_server import AgentServer
 from maa.context import Context, RecognitionDetail, Rect
 from maa.custom_action import CustomAction
 
-from agent.attach.fishing_attach import get_restart_for_except, get_max_restart_count, get_fish_equipment, \
-    get_fish_navigation
+from agent.attach.fishing_attach import (
+    get_fish_equipment,
+    get_fish_navigation,
+    get_max_restart_count,
+    get_restart_for_except,
+)
 from agent.constant.fish import FISH_LIST
 from agent.constant.map_point import NAVIGATE_DATA
 from agent.custom.app_manage_action import restart_and_login_xhgm, wait_for_switch
@@ -25,7 +29,6 @@ from agent.utils.time_utils import format_seconds_to_hms
 # 自动钓鱼任务
 @AgentServer.custom_action("AutoFishing")
 class AutoFishingAction(CustomAction):
-
     def __init__(self):
         super().__init__()
         # 初始变量
@@ -70,11 +73,13 @@ class AutoFishingAction(CustomAction):
             钓鱼结果：True / False
         """
 
-        logger.warning(f"!!! 即将开始钓鱼，建议根据文档选择合适的钓鱼点 !!!")
+        logger.warning("!!! 即将开始钓鱼，建议根据文档选择合适的钓鱼点 !!!")
 
         # 获取参数
         params = CustomActionParam(argv.custom_action_param)
-        max_success_fishing_count = int(params.data["max_success_fishing_count"]) if params.data["max_success_fishing_count"] else 0
+        max_success_fishing_count = (
+            int(params.data["max_success_fishing_count"]) if params.data["max_success_fishing_count"] else 0
+        )
         # 获取是否重启游戏参数
         restart_for_except = get_restart_for_except(context)
         # 获取最大重启游戏次数限制参数
@@ -82,7 +87,7 @@ class AutoFishingAction(CustomAction):
         # 获取自动钓鱼去的导航位置
         fish_navigation = get_fish_navigation(context)
         if fish_navigation == "不导航":
-            logger.info(f"本次自动钓鱼不需要导航，即原地钓鱼")
+            logger.info("本次自动钓鱼不需要导航，即原地钓鱼")
         else:
             teleport_or_navigate(context, None, fish_navigation, "导航", NAVIGATE_DATA)
             # 确保到达钓鱼点入口
@@ -90,10 +95,12 @@ class AutoFishingAction(CustomAction):
             if not has_entry:
                 return False
         # 打印参数信息
-        logger.info(f"本次任务设置的最大钓到的鱼鱼数量: {max_success_fishing_count if max_success_fishing_count != 0 else '无限'}")
+        logger.info(
+            f"本次任务设置的最大钓到的鱼鱼数量: {max_success_fishing_count if max_success_fishing_count != 0 else '无限'}"
+        )
         logger.info(f"如遇到不可恢复异常，是否重启游戏: {'是' if restart_for_except else '否'}")
         logger.info(f"最大重启游戏次数限制: {max_restart_count}")
-        
+
         # 起始钓鱼时间
         self.fishing_start_time = time.time()
         # 累计钓鱼次数
@@ -121,22 +128,28 @@ class AutoFishingAction(CustomAction):
             if max_success_fishing_count != 0 and max_success_fishing_count <= self.success_fishing_count:
                 logger.info(f"[任务结束] 已成功钓到了您所配置的{self.success_fishing_count}条鱼鱼，自动钓鱼结束！")
                 return True
-            
+
             self.fishing_count += 1
             # 打印当前钓鱼统计信息
             delta_time = time.time() - self.fishing_start_time
-            success_rate = (self.success_fishing_count / max(1, self.fishing_count - 1 - self.except_count) * 100) if self.fishing_count > 1 else 0.0
+            success_rate = (
+                (self.success_fishing_count / max(1, self.fishing_count - 1 - self.except_count) * 100)
+                if self.fishing_count > 1
+                else 0.0
+            )
             exception_rate = (self.except_count / (self.fishing_count - 1) * 100) if self.fishing_count > 1 else 0.0
             avg_fish_per_rod = self.success_fishing_count / (self.used_rod_count + 1)
-            print_center_block([
-                f"累计进行 {self.fishing_count - 1} 次自动钓鱼 / 耗时 {format_seconds_to_hms(delta_time)}",
-                f"成功钓上 {self.success_fishing_count} 只 => 神话{self.ssr_fish_count}只 / 珍稀{self.sr_fish_count}只 / 常见{self.r_fish_count}只",
-                f"每条鱼鱼平均耗时 => {round(delta_time / max(1, self.success_fishing_count), 1)} 秒",
-                f"消耗配件 => {self.used_rod_count}个鱼竿 / {self.used_bait_count}个鱼饵",
-                f"每个鱼竿平均可钓 => {round(avg_fish_per_rod, 1)} 条鱼",
-                f"钓鱼成功率 => {round(success_rate, 1)}% / 可恢复异常率：{round(exception_rate, 1)}%"
-            ])
-            
+            print_center_block(
+                [
+                    f"累计进行 {self.fishing_count - 1} 次自动钓鱼 / 耗时 {format_seconds_to_hms(delta_time)}",
+                    f"成功钓上 {self.success_fishing_count} 只 => 神话{self.ssr_fish_count}只 / 珍稀{self.sr_fish_count}只 / 常见{self.r_fish_count}只",
+                    f"每条鱼鱼平均耗时 => {round(delta_time / max(1, self.success_fishing_count), 1)} 秒",
+                    f"消耗配件 => {self.used_rod_count}个鱼竿 / {self.used_bait_count}个鱼饵",
+                    f"每个鱼竿平均可钓 => {round(avg_fish_per_rod, 1)} 条鱼",
+                    f"钓鱼成功率 => {round(success_rate, 1)}% / 可恢复异常率：{round(exception_rate, 1)}%",
+                ]
+            )
+
             # 1.1 直接点击一下指定位置 | 可以直接解决月卡和省电模式问题
             context.tasker.controller.post_click(640, 10).wait()
             time.sleep(1)
@@ -161,13 +174,9 @@ class AutoFishingAction(CustomAction):
                 add_task="检测是否需要添加鱼竿",
                 add_action="点击添加鱼竿",
                 buy_task="检测是否需要购买鱼竿",
-                buy_action_prefix=[
-                    "点击前往购买鱼竿页面"
-                ],
-                buy_action_suffix=[
-                    "点击钓鱼配件购买按钮"
-                ],
-                use_action="点击使用鱼竿"
+                buy_action_prefix=["点击前往购买鱼竿页面"],
+                buy_action_suffix=["点击钓鱼配件购买按钮"],
+                use_action="点击使用鱼竿",
             )
 
             # 3.2 检测配件：鱼饵
@@ -177,17 +186,11 @@ class AutoFishingAction(CustomAction):
                 add_task="检测是否需要添加鱼饵",
                 add_action="点击添加鱼饵",
                 buy_task="检测是否需要购买鱼饵",
-                buy_action_prefix=[
-                    "点击前往购买鱼饵页面"
-                ],
-                buy_action_suffix=[
-                    "点击钓鱼配件最大数量按钮",
-                    "点击钓鱼配件购买按钮",
-                    "点击确认购买按钮"
-                ],
-                use_action="点击使用鱼饵"
+                buy_action_prefix=["点击前往购买鱼饵页面"],
+                buy_action_suffix=["点击钓鱼配件最大数量按钮", "点击钓鱼配件购买按钮", "点击确认购买按钮"],
+                use_action="点击使用鱼饵",
             )
-            
+
             # 4. 开始抛竿
             logger.info("[任务准备] 开始抛竿，等待鱼鱼咬钩...")
             context.run_action("点击抛竿按钮")
@@ -235,7 +238,7 @@ class AutoFishingAction(CustomAction):
                 # 点击继续钓鱼按钮
                 context.run_action("点击继续钓鱼按钮")
             else:
-                logger.info(f"[钓鱼结果] 鱼鱼跑掉了...")
+                logger.info("[钓鱼结果] 鱼鱼跑掉了...")
             del is_continue_fishing, img
             time.sleep(1)
 
@@ -254,19 +257,14 @@ class AutoFishingAction(CustomAction):
             fishing_result: RecognitionDetail | None = context.run_recognition("检测进入钓鱼按钮", img)
             if fishing_result and fishing_result.hit:
                 del fishing_result, img
-                logger.info(f"检测到已经到达钓鱼点入口！")
+                logger.info("检测到已经到达钓鱼点入口！")
                 return True
             del fishing_result, img
             time.sleep(2)
         logger.error("超 120 秒未到达钓鱼点入口！")
         return False
-    
-    def env_check(
-        self,
-        context: Context,
-        restart_for_except: bool = True,
-        max_restart_count: int = 5
-    ) -> int:
+
+    def env_check(self, context: Context, restart_for_except: bool = True, max_restart_count: int = 5) -> int:
         """
         环境检查
 
@@ -312,9 +310,9 @@ class AutoFishingAction(CustomAction):
                 img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
                 has_fishing = True
             else:
-                logger.info('[任务准备] 没有检测到钓鱼按钮，可能已经在钓鱼中，将直接检测抛竿按钮')
+                logger.info("[任务准备] 没有检测到钓鱼按钮，可能已经在钓鱼中，将直接检测抛竿按钮")
         else:
-            logger.error('[任务结束] 识别节点不存在，逻辑不可达，请GitHub提交Issue反馈')
+            logger.error("[任务结束] 识别节点不存在，逻辑不可达，请GitHub提交Issue反馈")
             return -1
 
         # 3. 检测抛竿按钮 | 仅有首次启动就在抛竿界面才可能触发
@@ -323,25 +321,23 @@ class AutoFishingAction(CustomAction):
             logger.info("[任务准备] 检测到抛竿按钮，环境检查通过")
             del fishing_result, reeling_result, img
             return 0
-        
+
         # 4. 钓鱼台满人
         if has_fishing and reeling_result and not reeling_result.hit:
-            logger.warning('[任务准备] 进入钓鱼台后未检测到抛竿按钮，可能钓鱼台已满，尝试自动切换分线！')
+            logger.warning("[任务准备] 进入钓鱼台后未检测到抛竿按钮，可能钓鱼台已满，尝试自动切换分线！")
             time.sleep(2)
             default_ensure_main_page(context)
             time.sleep(2)
             switch_line(context, ["40", "41", "42", "43", "44", "45", "46", "47", "48", "49"])
             return 1
-        
+
         # 5. 检查其他意外情况
         self.except_count += 1  # type: ignore
-        logger.warning('[任务准备] 出现异常：可能是遇到掉线/切线情况，尝试自动处理...')
+        logger.warning("[任务准备] 出现异常：可能是遇到掉线/切线情况，尝试自动处理...")
         disconnect_result: RecognitionDetail | None = context.run_recognition(
             "通用文字识别",
             img,
-            pipeline_override={
-                "通用文字识别": {"expected": "确认", "roi": [767, 517, 59, 27]}
-            },
+            pipeline_override={"通用文字识别": {"expected": "确认", "roi": [767, 517, 59, 27]}},
         )
         if disconnect_result and disconnect_result.hit:
             # 6.1 有确认按钮：很有可能是掉线了
@@ -353,9 +349,7 @@ class AutoFishingAction(CustomAction):
             disconnect_result: RecognitionDetail | None = context.run_recognition(
                 "通用文字识别",
                 img,
-                pipeline_override={
-                    "通用文字识别": {"expected": "确认", "roi": [614, 518, 50, 28]}
-                },
+                pipeline_override={"通用文字识别": {"expected": "确认", "roi": [614, 518, 50, 28]}},
             )
             if disconnect_result and disconnect_result.hit:
                 # 6.3 大概率是服务器炸了，要回到主界面了
@@ -411,7 +405,7 @@ class AutoFishingAction(CustomAction):
         del disconnect_result, fishing_result, reeling_result, img
         # 等待30秒后直接进入下个循环
         return 30
-    
+
     def ensure_equipment(
         self,
         context: Context,
@@ -421,7 +415,7 @@ class AutoFishingAction(CustomAction):
         buy_task: str,
         buy_action_prefix: list[str],
         buy_action_suffix: list[str],
-        use_action: str
+        use_action: str,
     ) -> None:
         """
         检查钓鱼配件
@@ -435,7 +429,7 @@ class AutoFishingAction(CustomAction):
             buy_action_prefix: 购买配件前的动作名称列表
             buy_action_suffix: 购买配件后的动作名称列表
             use_action: 点击使用配件动作名称
-            
+
         Returns:
             None
         """
@@ -471,9 +465,7 @@ class AutoFishingAction(CustomAction):
             ocr_result: RecognitionDetail | None = context.run_recognition(
                 "通用文字识别",
                 img,
-                pipeline_override={
-                    "通用文字识别": {"expected": fish_equipment, "roi": [108, 131, 1063, 333]}
-                },
+                pipeline_override={"通用文字识别": {"expected": fish_equipment, "roi": [108, 131, 1063, 333]}},
             )
             if not ocr_result or not ocr_result.hit:
                 logger.error(f"[任务准备] 购买{fish_equipment}失败，未识别到购买目标")
@@ -543,7 +535,7 @@ class AutoFishingAction(CustomAction):
         # ========== 可配置参数 ==========
         loop_interval = 0.3  # 循环检测间隔
         max_reel_time = 150  # 最长收线时间，防止意外卡死
-        check_delay = 2 # 首次按下收线键的结束检测延迟
+        check_delay = 2  # 首次按下收线键的结束检测延迟
         reel_cooldown = 0.2  # 节奏模式下每次点击收线后的冷却时间  | 向上取整至循环检测间隔的倍数
         arrow_cooldown = 0.2  # 箭头方向检测的冷却时间 | 向上取整至循环检测间隔的倍数
         max_tension = 85  # 最大张力限制
@@ -582,7 +574,7 @@ class AutoFishingAction(CustomAction):
                 in_rolling_detail: RecognitionDetail | None = context.run_recognition("检测钓鱼中图标", img)
                 if in_rolling_detail and not in_rolling_detail.hit:
                     self.used_bait_count += 1  # type: ignore
-                    logger.info(f"[执行钓鱼] 本轮钓鱼结束，等待一会检测'继续钓鱼'按钮...")
+                    logger.info("[执行钓鱼] 本轮钓鱼结束，等待一会检测'继续钓鱼'按钮...")
                     del img
                     if is_reel_pressed:
                         self.stop_reel_in(context)
@@ -606,9 +598,13 @@ class AutoFishingAction(CustomAction):
                             if is_reel_pressed and self.stop_reel_in(context):
                                 is_reel_pressed = False
                             last_reel_click_time = 0.0
-                            logger.info(f"[执行钓鱼] 当前张力 {tension_num}% 超过{max_tension}% -> 收线键切换为 节奏模式")
+                            logger.info(
+                                f"[执行钓鱼] 当前张力 {tension_num}% 超过{max_tension}% -> 收线键切换为 节奏模式"
+                            )
                         else:
-                            logger.info(f"[执行钓鱼] 当前张力 {tension_num}% 低于{max_tension}% -> 收线键切换为 长按模式")
+                            logger.info(
+                                f"[执行钓鱼] 当前张力 {tension_num}% 低于{max_tension}% -> 收线键切换为 长按模式"
+                            )
 
             # ===== 箭头检测 =====
             confirmed_arrow = None
@@ -661,8 +657,9 @@ class AutoFishingAction(CustomAction):
         return False
 
     @staticmethod
-    def get_bow_direction(context: Context, img: numpy.ndarray, score_threshold: float = 0.6,
-                          min_score_diff: float = 0.05) -> str | None:
+    def get_bow_direction(
+        context: Context, img: numpy.ndarray, score_threshold: float = 0.6, min_score_diff: float = 0.05
+    ) -> str | None:
         """
         获取箭头方向（'左' / '右' / None）带分数阈值：
         1. 左右箭头分数低于 score_threshold 视为无效
@@ -766,7 +763,7 @@ class AutoFishingAction(CustomAction):
         Args:
             context: 控制器上下文
             img: 钓鱼结果截图
-        
+
         Returns:
             None
         """
@@ -774,9 +771,7 @@ class AutoFishingAction(CustomAction):
         rarity_result: RecognitionDetail | None = context.run_recognition(
             "通用文字识别",
             img,
-            pipeline_override={
-                "通用文字识别": {"expected": "[\\S\\s]*", "roi": [734, 531, 91, 23]}
-            }
+            pipeline_override={"通用文字识别": {"expected": "[\\S\\s]*", "roi": [734, 531, 91, 23]}},
         )
         rare = "未知"
         if rarity_result and rarity_result.hit:
@@ -795,9 +790,7 @@ class AutoFishingAction(CustomAction):
         fish_name_result: RecognitionDetail | None = context.run_recognition(
             "通用文字识别",
             img,
-            pipeline_override={
-                "通用文字识别": {"expected": "[\\S\\s]*", "roi": [711, 488, 264, 36]}
-            }
+            pipeline_override={"通用文字识别": {"expected": "[\\S\\s]*", "roi": [711, 488, 264, 36]}},
         )
         fish = "未知"
         if fish_name_result and fish_name_result.hit:

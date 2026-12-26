@@ -104,7 +104,7 @@ class DecisionRouterAction(CustomAction):
         # override_result = context.override_next(argv.node_name, [target_node])
         override_result = context.override_next(current_node, [target_node])
         if not override_result:
-            logger.error(f"[DecisionRouterAction] override_pipeline 失败")
+            logger.error("[DecisionRouterAction] override_pipeline 失败")
             return CustomAction.RunResult(success=False)
         return CustomAction.RunResult(success=True)
 
@@ -155,9 +155,7 @@ class WaitXSecondsAction(CustomAction):
                     logger.info(f"剩余 {remaining} 秒…")
                     time.sleep(1)
             else:
-                logger.info(
-                    f"开始等待 {total} 秒（每 {interval} 秒打印一次进度）"
-                )
+                logger.info(f"开始等待 {total} 秒（每 {interval} 秒打印一次进度）")
                 elapsed = 0
                 while elapsed + interval < total:
                     time.sleep(interval)
@@ -200,9 +198,7 @@ class RunCustomActionsSeriesAction(CustomAction):
             required = params.require(["actions", "interval"])
             actions = required["actions"]
             interval = int(required["interval"])
-            logger.debug(
-                f"Running custom actions series: {actions} with interval {interval} ms"
-            )
+            logger.debug(f"Running custom actions series: {actions} with interval {interval} ms")
 
             for action_name in actions:
                 context.run_action(entry=action_name)
@@ -252,9 +248,7 @@ class MoveWSADAction(CustomAction):
             if not key_code:
                 raise ValueError(f"Invalid direction: {direction}")
 
-            logger.debug(
-                f"尝试向{direction}移动 {millisecond} 毫秒, key_code: {key_code}, duration: {millisecond} ms"
-            )
+            logger.debug(f"尝试向{direction}移动 {millisecond} 毫秒, key_code: {key_code}, duration: {millisecond} ms")
             # 按下按键millisecond毫秒后松开
             context.run_task(
                 entry="按住W键1秒",

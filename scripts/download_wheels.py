@@ -4,9 +4,8 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
-from pathlib import Path
-
 import tomllib
+from pathlib import Path
 
 
 def read_project_dependencies(pyproject_path: Path) -> list[str]:

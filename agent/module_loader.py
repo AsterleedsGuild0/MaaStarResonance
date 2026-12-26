@@ -1,8 +1,9 @@
 """类似 NoneBot 的模组加载器"""
+
 import importlib
 import os
 import re
-from typing import Set, Optional
+from typing import Optional, Set
 
 from .logger import logger
 
@@ -29,10 +30,7 @@ def load_module(module_name: str, no_fast: bool = False) -> Optional[Module]:
         return None
 
 
-def load_modules(plugin_dir: str,
-                 module_prefix: str,
-                 no_fast: bool = False,
-                 recursive: bool = True) -> Set[Module]:
+def load_modules(plugin_dir: str, module_prefix: str, no_fast: bool = False, recursive: bool = True) -> Set[Module]:
     """
     从指定目录加载模组
 
@@ -54,12 +52,12 @@ def load_modules(plugin_dir: str,
         path = os.path.join(plugin_dir, name)
 
         # 跳过隐藏文件或非法模块名
-        if name.startswith('_'):
+        if name.startswith("_"):
             continue
 
         # 目录（包）
         if os.path.isdir(path):
-            if not os.path.exists(os.path.join(path, '__init__.py')):
+            if not os.path.exists(os.path.join(path, "__init__.py")):
                 continue
             # 递归加载子包
             if recursive:
@@ -72,8 +70,8 @@ def load_modules(plugin_dir: str,
                     loaded_plugins.add(plugin)
 
         # 单个 .py 文件
-        elif os.path.isfile(path) and name.endswith('.py'):
-            module_name = re.match(r'([_A-Za-z0-9]+)\.py', name)
+        elif os.path.isfile(path) and name.endswith(".py"):
+            module_name = re.match(r"([_A-Za-z0-9]+)\.py", name)
             if not module_name:
                 continue
             plugin = load_module(f"{module_prefix}.{module_name.group(1)}", no_fast)
