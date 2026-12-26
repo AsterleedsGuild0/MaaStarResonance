@@ -186,8 +186,11 @@
         },
         {
             "name": "协助组队战斗",
-            "entry": "自动协会狩猎",
-            "description": "挂着该功能后，其他玩家可邀请你加入狩猎等队伍并完成战斗，结束一次后需要其他玩家手动将你踢出队伍，然后再重新拉你进行下一次"
+            "entry": "协助组队战斗",
+            "description": "自动接受邀请、确认进本并开启自动战斗。适用于使用通用副本和结算界面的组队战斗，结束后继续待命。",
+            "option": [
+                "战斗中自动旋转视角"
+            ]
         },
         {
             "name": "关闭所有弹窗广告",
@@ -542,6 +545,56 @@
                     }
                 }
             ]
+        },
+        "战斗中自动旋转视角": {
+            "type": "select",
+            "default_case": "是",
+            "cases": [
+                {
+                    "name": "是",
+                    "option": [
+                        "视角旋转间隔"
+                    ]
+                },
+                {
+                    "name": "否",
+                    "pipeline_override": {
+                        "协助组队战斗": {
+                            "action": {
+                                "param": {
+                                    "custom_action_param": {
+                                        "rotate_interval": 0
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        },
+        "视角旋转间隔": {
+            "type": "input",
+            "inputs": [
+                {
+                    "name": "视角旋转间隔",
+                    "label": "视角旋转间隔（秒）",
+                    "pipeline_type": "int",
+                    "default": "3",
+                    "verify": "^[1-9][0-9]*$",
+                    "pattern_msg": "请输入正整数"
+                }
+            ],
+            "pipeline_override": {
+                "协助组队战斗": {
+                    "action": {
+                        "param": {
+                            "custom_action_param": {
+                                "rotate_interval": "{视角旋转间隔}"
+                            }
+                        }
+                    }
+                }
+            }
         },
         "发送消息的周期间隔": {
             "type": "input",

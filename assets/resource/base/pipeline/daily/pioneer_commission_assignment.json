@@ -1,13 +1,15 @@
 // 开拓局委托模块
-// TODO: 目前感觉逻辑和自动协会狩猎差不多, 逻辑只少不多
 {
     "自动被动开拓局委托": {
-        "next": [
-            "收到并接受邀请",
-            "识别到并点击协会狩猎确认按钮",
-            "[JumpBack]从省电模式唤醒"
-        ],
-        "timeout": 1800000
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "TeamBattle",
+                "custom_action_param": {
+                    "first_wait_seconds": 1800
+                }
+            }
+        }
     },
     "常态化自动确认与自动战斗": {
         "next": ["自动确认然后自动战斗", "从省电模式唤醒"],

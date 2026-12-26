@@ -79,27 +79,21 @@ def attack_rotate_view(context: Context, rotate_times: int = 0, interval: int = 
     Args:
         context: 控制器上下文
         rotate_times: 旋转次数，rotate_times >= 0，0为不限次数
-        interval: 每次旋转的间隔，interval >= 1
+        interval: 每次旋转后等待的秒数；单次旋转可传 0，由调用方控制间隔
 
     Returns: 是否成功
 
     """
-    # 校验参数
-    rotate_times = 0 if rotate_times < 0 else rotate_times
-    interval = 1 if interval < 1 else interval
-
-    # 旋转视角
-    if rotate_times == 0:
-        # 不限次数的情况下进行持续旋转
-        while True:
-            # 滑动时间：1，触控点：1
-            context.tasker.controller.post_swipe(708, 273, 581, 273, 500, 1, 1).wait()
-            time.sleep(interval)
-    else:
-        # 有限次数的旋转
-        for _ in range(rotate_times):
-            # 滑动时间：1，触控点：1
-            context.tasker.controller.post_swipe(708, 273, 581, 273, 500, 1, 1).wait()
+    interval = max(0 if rotate_times == 1 else 1, interval)
+    count = 0
+    while rotate_times <= 0 or count < rotate_times:
+        if context.tasker.stopping:
+            return False
+        swipe = context.tasker.controller.post_swipe(708, 273, 581, 273, 500, 1, 1).wait()
+        if not swipe.succeeded:
+            return False
+        count += 1
+        if interval:
             time.sleep(interval)
     return True
 

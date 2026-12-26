@@ -1,0 +1,113 @@
+{
+    "协助组队战斗": {
+        "action": {
+            "type": "Custom",
+            "param": {
+                "custom_action": "TeamBattle",
+                "custom_action_param": {
+                    "rotate_interval": 3
+                }
+            }
+        }
+    },
+    "组队副本确认": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["进入副本的确认按钮.png"],
+                "roi": [1124, 646, 64, 36]
+            }
+        },
+        "action": "Click"
+    },
+    "组队副本退出图标": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["副本退出按钮.png"],
+                "roi": [185, 17, 38, 43],
+                "green_mask": true
+            }
+        }
+    },
+    "组队副本确认文字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": ["确认"],
+                "roi": [1130, 649, 51, 30]
+            }
+        },
+        "action": "Click"
+    },
+    "组队副本下一步文字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": ["下一步"],
+                "roi": [598, 626, 69, 33]
+            }
+        },
+        "action": "Click"
+    },
+    "组队副本离开文字": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": ["离开"],
+                "roi": [1139, 661, 50, 29]
+            }
+        },
+        "action": "Click"
+    },
+    "组队副本原地复活": {
+        "recognition": {
+            "type": "OCR",
+            "param": {
+                "expected": ["原地复活"],
+                "roi": [950, 664, 128, 29]
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [993, 610, 47, 41]
+            }
+        }
+    },
+    "组队副本复活加载中": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["协会狩猎/复活图标加载中字样图标.png"],
+                "roi": [911, 542, 24, 20]
+            }
+        }
+    },
+    "组队副本原地复活图标": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["协会狩猎/原地复活按钮.png"],
+                "roi": [967, 613, 45, 38]
+            }
+        }
+    },
+    "组队副本复活可用": {
+        "recognition": {
+            "type": "ColorMatch",
+            "param": {
+                "roi": [987, 638, 6, 4],
+                "lower": [145, 83, 28],
+                "upper": [155, 93, 35],
+                "count": 4
+            }
+        },
+        "action": {
+            "type": "Click",
+            "param": {
+                "target": [993, 610, 47, 41]
+            }
+        }
+    }
+}
