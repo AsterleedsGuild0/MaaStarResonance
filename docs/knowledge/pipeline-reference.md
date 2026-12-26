@@ -9,7 +9,7 @@ sidebar_label: Pipeline 参考
 
 ---
 
-## Pipeline 节点完整字段
+## Pipeline 节点常用字段
 
 以下列出本页涉及的常用字段；示例值不等于框架默认值，完整字段和默认值请查阅对应版本协议。
 
@@ -42,13 +42,13 @@ sidebar_label: Pipeline 参考
 |------|------|------|------|
 | `recognition` | string\|object | 否 | 识别配置，不填默认 DirectHit |
 | `action` | string\|object | 否 | 动作配置，不填默认 DoNothing |
-| `next` | string\|array | 否 | 按顺序识别候选节点，只执行首个命中节点；支持 `[JumpBack]` 前缀 |
-| `on_error` | string\|array | 否 | 当前节点动作失败，或其后继识别超时时，转入的候选节点列表 |
+| `next` | string\|object\|array | 否 | 按顺序识别候选节点，只执行首个命中节点；可用节点名、节点属性对象或两者混合的数组 |
+| `on_error` | string\|object\|array | 否 | 动作失败、后继识别超时或非空 `next` 中没有存在且启用的节点时，转入的候选列表 |
 | `attach` | object | 否 | 附加数据，供 CustomAction 通过 `context.get_node_data()` 读取 |
 | `pre_delay` | int | 否 | 识别命中后、动作执行前的延迟（毫秒），默认 200 |
 | `post_delay` | int | 否 | 动作执行后、开始识别后继节点前的延迟（毫秒），默认 200 |
-| `rate_limit` | int | 否 | 识别频率限制（毫秒），防止过快轮询 |
-| `timeout` | int | 否 | 等待后继候选节点命中的识别超时时间（毫秒），默认 20000；不是整个任务的总时限 |
+| `rate_limit` | uint | 否 | 每轮识别的最短耗时（毫秒），默认 1000；识别耗时不足时才等待补足 |
+| `timeout` | int | 否 | 当前节点等待 `next` 命中的时限（毫秒），默认 20000，`-1` 表示无限等待；不是整个任务的总时限 |
 | `enabled` | bool | 否 | 是否启用，默认 true，可通过 pipeline_override 控制 |
 | `inverse` | bool | 否 | 识别结果取反（识别不到才算命中），默认 false |
 | `focus` | object | 否 | 关注节点的通知配置，供节点回调使用；消息值可以是 string 或 object，不是识别失败时自动显示的提示文本 |
@@ -94,9 +94,11 @@ sidebar_label: Pipeline 参考
 |------|------|------|
 | `template` | string\|array | 模板图片路径（相对于 image/ 目录），多个模板任一匹配 |
 | `roi` | [x,y,w,h] | 识别区域，[0,0,0,0] 表示全屏 |
-| `threshold` | float | 匹配阈值 0-1，默认 0.7，越高越严格 |
+| `threshold` | float\|array | 默认 0.7。可为每个模板单独指定阈值，数组长度须与 `template` 一致 |
 | `green_mask` | bool | 绿色掩码，过滤模板中的绿色背景 |
-| `method` | int | 匹配算法，1=`TM_SQDIFF_NORMED`、3=`TM_CCORR_NORMED`、5=`TM_CCOEFF_NORMED`，默认 5；枚举见 [OpenCV 文档](https://docs.opencv.org/4.x/df/dfb/group__imgproc__object.html) |
+| `method` | int | `5`（默认）为 `TM_CCOEFF_NORMED`，`3` 为 `TM_CCORR_NORMED`，`10001` 为反转分数的 `TM_SQDIFF_NORMED` |
+
+以上三种方法都要求分数高于阈值，阈值越高越严格。原始方法 `1` 则要求差异分数低于阈值。方法 `10001` 用 `1 - 差异分数` 计算相似度，例如原来要求差异小于 0.2，反转后应要求相似度大于 0.8。见 [MaaFramework 模板匹配实现](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-rc.1/source/MaaFramework/Vision/TemplateMatcher.cpp)。
 
 ### OCR — 文字识别
 
@@ -299,7 +301,8 @@ sidebar_label: Pipeline 参考
 `next` 列出的是待识别的候选节点，不是“当前节点成功走第一个、失败走第二个”。当前节点动作完成后，框架按列表顺序检查候选节点各自的 `recognition`，只执行首个命中节点的动作，再处理该节点的 `next`。
 
 - 某个候选节点本轮未命中，只会继续检查下一个候选；这不是动作失败，也不会立即触发 `on_error`。
-- 所有候选都未命中时，按 `rate_limit` 继续轮询，直到命中或达到当前节点的 `timeout`。
+- 有候选节点存在且启用，但本轮均未命中时，按 `rate_limit` 继续轮询。要延长等待 B 出现的时间，应调整把 B 列入 `next` 的上一节点的 `timeout`。
+- `next` 为空表示当前链结束。`next` 非空但所有候选都不存在或已禁用时，立即进入 `on_error`，即使 `timeout` 为 `-1` 也不会等待。
 - `DirectHit` 总会命中。把它放在候选列表前面会挡住后续候选；作为兜底时应放在最后。
 
 **顺序执行：A → B → C。** 以下节点省略识别配置，默认 `DirectHit`。
@@ -332,7 +335,7 @@ sidebar_label: Pipeline 参考
 }
 ```
 
-**错误分支：`on_error`。** 当前节点动作执行失败，或等待其 `next` 候选命中超时，才进入该节点的 `on_error` 列表。错误分支也按候选识别结果选择节点，不会依次执行列表中的所有节点。
+**错误分支：`on_error`。** 除了上述无可用候选的情况，当前节点动作失败或等待 `next` 命中超时，也会进入该节点的 `on_error`。错误分支同样只执行首个命中的候选节点。
 
 ```json
 {
@@ -377,7 +380,14 @@ sidebar_label: Pipeline 参考
 }
 ```
 
-当 C 未命中而 B 命中时，执行 B 及其后继节点链；节点链全部结束且当前不在错误处理路径时，从 A 的 `next` 列表起始位置重新识别，先尝试 C，再尝试 B，不重新执行 A 的识别和动作。若当前处于 `on_error` 错误处理路径，则不执行回跳，不能假设分支失败后仍会返回。`[JumpBack]` 不表示“识别失败时执行”，也不是 `on_error` 的替代品；它适合关闭弹窗后继续等待原目标等场景。
+当 C 未命中而 B 命中时，框架记下 A 作为回跳点。B 及其后继链正常结束后，重新从 A 的 `next` 开头识别，先尝试 C，再尝试 B。不会重新识别 A 或执行 A 的动作。
+
+**能否回跳取决于收尾时错误是否已解除。** 假设给 B 配置了 `on_error`，且 B 点击失败：
+
+- 若 B 的 `on_error` 命中恢复节点，框架随即解除错误状态。恢复节点动作成功且后继链正常结束，仍会回到 A 的 `next`。
+- 若恢复节点动作失败，改走恢复节点自己的 `on_error`。若错误分支为空或最终没有命中，任务失败，待回跳点不再生效。
+
+`[JumpBack]` 也可写在 `on_error` 的候选上，回跳目标仍是父节点的 `next`，不是 `on_error`。见 [MaaFramework 调度实现](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-rc.1/source/MaaFramework/Task/PipelineTask.cpp)。
 
 **循环：A → B → A。**
 
@@ -388,13 +398,13 @@ sidebar_label: Pipeline 参考
 }
 ```
 
-这个例子没有退出分支，A、B 都默认直接命中，因此会持续循环；`timeout` 不会累计整条流水线的运行时间并自动终止循环。需要结束条件时，应在循环候选列表中加入可识别的结束节点，并让其 `next` 为空；同时避免把始终命中的循环节点放在结束节点之前。也可以由调用方主动停止任务。顶层正常流程走到空 `next` 时结束；JumpBack 节点链走完后，仅在不处于错误处理路径时返回原候选列表。识别超时会转入 `on_error`，错误处理本身若又返回循环，也不能保证任务终止。
+A、B 都默认直接命中，因此会持续循环。`timeout` 不会累计整条流水线的运行时间。要让顶层循环正常结束，可以在始终命中的候选之前放一个有识别条件、`next` 为空的结束节点。调用方也可以主动停止任务。
 
 ---
 
 ## interface.json 结构
 
-`task[].entry` 指向该任务开始执行的 Pipeline 节点名，不是文件名；该节点需要包含在任务所加载的资源中。
+`task[].entry` 指向资源中已加载的 Pipeline 节点名，不是文件名。`interface_version: 2` 表示 [PI V2](https://github.com/MaaXYZ/MaaFramework/blob/v6.1.0-rc.1/docs/zh_cn/3.3-ProjectInterfaceV2协议.md) 的结构主版本，`version` 是项目版本。以下示例使用 Windows 开发环境的 Agent 路径，`default_case` 与 `cases[].name` 对应，级联选项在同一份 `option` 中定义。
 
 ```json
 {
@@ -417,18 +427,18 @@ sidebar_label: Pipeline 参考
             "name": "任务显示名",
             "entry": "pipeline入口节点名",
             "description": "任务描述",
-            "option": ["选项名1", "选项名2"]
+            "option": ["选项名1"]
         }
     ],
     "option": {
         "选项名1": {
             "type": "select",
-            "default_case": "默认选中项",
+            "default_case": "选项A",
             "description": "选项描述",
             "cases": [
                 {
                     "name": "选项A",
-                    "option": ["级联选项名"],
+                    "option": ["选项名2"],
                     "pipeline_override": {
                         "节点名": {
                             "attach": { "key": "value" },
@@ -508,8 +518,12 @@ sidebar_label: Pipeline 参考
 ```json
 "pipeline_override": {
     "通用文字识别": {
-        "expected": "新文字",
-        "roi": [x, y, w, h]
+        "recognition": {
+            "param": {
+                "expected": "新文字",
+                "roi": [767, 517, 59, 27]
+            }
+        }
     }
 }
 ```
