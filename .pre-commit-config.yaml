@@ -1,5 +1,5 @@
 default_install_hook_types: [pre-commit, prepare-commit-msg]
-# Keep nodeenv on a stable Node release for both Prettier and markdownlint.
+# Keep Prettier and markdownlint on the same stable Node release.
 default_language_version:
   node: "22.15.1"
 ci:
@@ -10,8 +10,7 @@ repos:
     rev: v9.1.2
     hooks:
       - id: oxipng
-        files: \\.png$
-        types: [file]
+        types: [png]
         args: ["-q", "-o", "2", "-s", "--ng"]
   - repo: local
     # 使用 local 定义 Prettier，避免 mirrors-prettier 仓库已归档且缺少稳定 v3 标签的问题

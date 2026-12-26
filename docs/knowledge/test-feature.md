@@ -176,14 +176,14 @@ uv run --locked python -m unittest discover -s tests -p test_android_packaging.p
 | --- | --- | --- |
 | Pipeline、图片或其他资源 | `uv run --locked python scripts/check_resource.py assets/resource/base` | MaaFramework 资源加载状态 |
 | 文档、侧栏或站点配置 | 首次安装依赖执行 `npm ci`，然后 `npm run docs:check` | Docusaurus 构建及其诊断 |
-| 提交前的文件规范检查 | `uv run pre-commit run --all-files` | 当前配置的文件筛选和 hook |
+| 提交前的文件规范检查 | `prek run --files <改动文件路径>` | 按配置筛选并运行匹配的钩子 |
 
 文档工具要求 Node.js `>=20`。`npm run docs:check` 和 `npm run build` 都执行 `docusaurus build`，不是两套独立测试。构建成功后，仍需在浏览器中检查受影响页面的导航、链接和显示效果。
 
-当前 `.pre-commit-config.yaml` 配置了 oxipng、Prettier 和 markdownlint-cli2：
+先按[配置提交检查](../开发者文档/content/个性化配置.md#配置提交检查)安装 prek。`prek run` 检查暂存文件，`prek run --all-files` 检查所有受版本控制的文件。两者都使用 `.pre-commit-config.yaml`：
 
-- oxipng 按配置中的 `files` 规则筛选图片，并带有压缩、剥离元数据参数；不要把它当成图片识别正确性检查。
-- Prettier 仅处理 YAML/JSON，不负责 Python、JavaScript 或 Markdown 格式检查。
+- oxipng 压缩 PNG 并移除可安全删除的元数据，不验证图片识别结果。
+- Prettier 处理 YAML/JSON，解析错误会导致检查失败。当前没有启用 `--check` 或 `--write`，通过不代表排版一致。
 - markdownlint-cli2 仅处理 `docs/**` 和根 `README.md` 中匹配的 Markdown，带有 `--fix`，不覆盖所有根目录 Markdown 文件。
 
 这些 hook 可能改写文件，首次运行还可能下载工具环境。运行后需检查实际修改；`--all-files` 表示扩大候选文件集合，不会绕过各 hook 的文件类型和路径限制。它们不执行资源加载、Python 单元测试或模拟器任务。
@@ -201,7 +201,7 @@ uv run --locked python -m unittest discover -s tests -p test_android_packaging.p
 
 1. 开发时先处理编辑器静态诊断，再用插件或可选调试工具验证单个节点。
 2. 资源修改后执行项目资源加载检查；文档修改后执行 `npm run docs:check`。
-3. 提交前按需执行 pre-commit，查看自动修复内容，再完成受影响任务的模拟器验收。
+3. 提交前执行 `prek run`，检查自动修复内容，再完成受影响任务的模拟器验收。
 4. 发布前回归关键任务与共享节点调用方，记录通过、失败和未验证项。没有运行的场景不写“无回归”。
 
 ---
