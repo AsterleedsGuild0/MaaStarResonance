@@ -100,7 +100,7 @@
         "action": {
             "type": "Click",
             "param": {
-                "target": [1029, 475, 26, 21]
+                "target": [1037, 468, 13, 10]
             }
         }
     },
@@ -109,7 +109,7 @@
         "action": {
             "type": "Click",
             "param": {
-                "target": [783, 603, 53, 26]
+                "target": [804, 611, 13, 11]
             }
         }
     },
@@ -118,7 +118,7 @@
         "action": {
             "type": "Click",
             "param": {
-                "target": [797, 529, 23, 14]
+                "target": [792, 529, 12, 7]
             }
         }
     },
