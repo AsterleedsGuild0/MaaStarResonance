@@ -1,22 +1,9 @@
 #!/usr/bin/env python3
-"""
-在本机一键生成多平台产物（当前支持: Windows / macOS / Linux）：
+"""按目标下载官方 SDK 和一个桌面客户端，在独立工作目录装配并打包。
 
-- 按矩阵(os × arch)下载 MaaFramework 预编译包并解压到 deps/
-- 下载并解压 MFAAvalonia 到临时目录后合并 (不覆盖已有文件)
-- 调用 install.py 生成 install/
-- 打包为 releases/<tag>/MaaStarResonance-<os>-<arch>-<tag>.zip，并生成 SHA256SUMS.txt
-
-依赖：仅使用 Python 标准库；不需要额外三方包。
-
-用法示例：
-    python scripts/build_all_platforms.py --tag v1.2.3
-    python scripts/build_all_platforms.py --only-os win,linux --only-arch x86_64 --skip-deps
-    GITHUB_TOKEN=xxxxx python scripts/build_all_platforms.py
-
-注意：该脚本不进行“编译”，而是复用上游已发布的各平台二进制进行装配与打包。
-
-已移除 Android 支持（历史遗留逻辑已清理）。
+省略 --gui 保留 MFA 正式包名；显式选择客户端生成 preview 测试包。例如：
+    python scripts/build_all_platforms.py --only-os win --only-arch x86_64 --gui mxu
+    python scripts/build_all_platforms.py --tag v1.2.3 --only-os win --skip-deps
 """
 
 from __future__ import annotations
@@ -30,688 +17,289 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Sequence
 from urllib import request
 from zoneinfo import ZoneInfo
 
-# Ensure repo root is on sys.path so `python scripts/*.py` works outside package context.
-REPO_ROOT = (Path(__file__).parent / "..").resolve()
+REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 RELEASES_DIR = REPO_ROOT / "releases"
-RELEASES_DIR.mkdir(parents=True, exist_ok=True)
-SOURCE_COPY_DST_DIR = RELEASES_DIR / "source_code"
-SOURCE_COPY_DST_DIR.mkdir(parents=True, exist_ok=True)
-SUBMODULES_DIR = RELEASES_DIR / "submodules"
-SUBMODULES_DIR.mkdir(parents=True, exist_ok=True)
-INSTALL_PY = REPO_ROOT / "scripts/install.py"
-
-
-PLATFORM_MATRIX: List[Tuple[str, str]] = [
-    ("win", "aarch64"),
-    ("win", "x86_64"),
-    ("macos", "aarch64"),
-    ("macos", "x86_64"),
-    ("linux", "aarch64"),
-    ("linux", "x86_64"),
-]
-
-# MFAAvalonia 文件名所需的映射
-MFA_OS_MAP = {"win": "win", "macos": "osx", "linux": "linux"}
-MFA_ARCH_MAP = {"x86_64": "x64", "aarch64": "arm64"}
-
-
-def log_section(msg: str) -> None:
-    print(f"\n=== {msg} ===")
-
-
-def info(msg: str) -> None:
-    print(msg)
-
-
-def warn(msg: str) -> None:
-    print(f"[WARN] {msg}")
-
-
-def fail(msg: str) -> None:
-    print(f"[ERROR] {msg}")
-    sys.exit(1)
-
-
-def run(cmd: List[str], cwd: Optional[Path] = None, check: bool = True) -> subprocess.CompletedProcess:
-    info(f"$ {' '.join(cmd)}")
-    proc = subprocess.run(cmd, cwd=str(cwd) if cwd else None)
-    if check and proc.returncode != 0:
-        fail(f"命令失败，退出码 {proc.returncode}: {' '.join(cmd)}")
-    return proc
+PLATFORM_MATRIX = [(system, arch) for system in ("win", "macos", "linux") for arch in ("aarch64", "x86_64")]
+DEFAULT_VERSIONS = {"MaaFramework": "v6.1.0-rc.1", "MFAAvalonia": "v2.17.0-beta.1", "MXU": "v2.13.1"}
+# GitHub Release 公开的资产摘要。固定 Windows 基线可在没有 API 访问权限时校验离线缓存。
+WINDOWS_SHA256 = {
+    "MAA-win-x86_64-v6.1.0-rc.1.zip": "c42a40e28952b7634bc56bbbb4f584e9857d4c416aa2b311f4a63663d65424dd",
+    "MAA-win-aarch64-v6.1.0-rc.1.zip": "a79bfe3fec84ea7a4bb3440293bba9c271c8fe4f4b31c949ad7f7fa9315b53f8",
+    "MFAAvalonia-v2.17.0-beta.1-win-x64.zip": "83856336f749f6e0b261328a98b117efb402d8136d6b97c5b818e58992760eaf",
+    "MFAAvalonia-v2.17.0-beta.1-win-arm64.zip": "e4cebba4e05015c5b2626c145d5ce7a1074c2f2a686c5a5b58c1ef81b2753bec",
+    "MXU-win-x86_64-v2.13.1.zip": "c407c2336f4cab44cf0c681a0d99ef6dc2fc3b80cabb6c98a4b01f8f369bc980",
+    "MXU-win-aarch64-v2.13.1.zip": "a6d139cf3fd9d05345cf0051c1b057bddd30edf6ab5a0848577d2b0f838e239c",
+}
 
 
 def git_short_sha() -> str:
     try:
-        out = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=str(REPO_ROOT))
-        return out.decode().strip()
-    except Exception:
+        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
         return "unknown"
 
 
-def git_latest_tag_v() -> Optional[str]:
-    try:
-        out = subprocess.check_output(["git", "describe", "--tags", "--match", "v*"], cwd=str(REPO_ROOT))
-        tag = out.decode().strip()
-        return tag if tag.startswith("v") else None
-    except Exception:
-        return None
-
-
-def gh_latest_release_tag(repo: str, token: Optional[str]) -> Optional[str]:
-    url = f"https://api.github.com/repos/{repo}/releases/latest"
+def api_get_json(url: str, token: str | None) -> dict:
     headers = {"User-Agent": "local-builder"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    req = request.Request(url, headers=headers)
-    try:
-        with request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read().decode())
-            tag = data.get("tag_name")
-            return tag if isinstance(tag, str) and tag.startswith("v") else None
-    except Exception:
-        return None
+    with request.urlopen(request.Request(url, headers=headers), timeout=60) as resp:
+        return json.load(resp)
 
 
-def compute_tag(explicit_tag: Optional[str], token: Optional[str]) -> str:
+def compute_tag(explicit_tag: str | None, token: str | None, offline: bool) -> str:
     if explicit_tag:
-        if not re.match(r"^v\d+\.\d+\.\d+.*$", explicit_tag):
-            warn("--tag 不是以 v 开头的语义化版本，仍将继续使用该值")
         return explicit_tag
-
-    # 尝试使用当前引用上的 v* tag
-    tag = git_latest_tag_v()
-    if not tag:
-        # 取远端最新发布的 tag
-        tag = gh_latest_release_tag("AsterleedsGuild0/MaaStarResonance", token) or "v0.0.0"
-    # 追加日期与短 SHA，形成类似 Actions 的非发布标记
-    # today = datetime.now().strftime("%y%m%d")
-    # 追加小时分钟，避免同一天多次构建冲突
-    today = datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%y%m%d%H%M")
-    tag = f"{tag}-{today}-{git_short_sha()}"
-    return tag
-
-
-def api_get_json(url: str, token: Optional[str]) -> dict:
-    headers = {"User-Agent": "local-builder"}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    req = request.Request(url, headers=headers)
-    with request.urlopen(req, timeout=60) as resp:
-        return json.loads(resp.read().decode())
-
-
-def get_latest_release_assets(repo: str, token: Optional[str]) -> List[dict]:
-    data = api_get_json(f"https://api.github.com/repos/{repo}/releases/latest", token)
-    assets = data.get("assets") or []
-    if not assets:
-        fail(f"未在 {repo} 最新发布中找到 assets")
-    return assets
-
-
-def get_latest_release_info(repo: str, token: Optional[str]) -> Tuple[str, List[dict]]:
-    """返回 (tag_name, assets)。
-
-    为后续缓存使用提供 tag 名字。"""
-    return get_release_info(repo, token, version=None)
-
-
-def get_release_info(repo: str, token: Optional[str], version: Optional[str] = None) -> Tuple[str, List[dict]]:
-    """获取指定版本或最新版本的 release 信息。
-
-    Args:
-        repo: GitHub 仓库名，格式为 owner/name
-        token: GitHub token(可选)
-        version: 指定版本标签，如 v2.0.0, 若为 None 则获取最新版本
-
-    Returns:
-        (tag_name, assets) 元组
-    """
-    if version:
-        url = f"https://api.github.com/repos/{repo}/releases/tags/{version}"
-        info(f"获取 {repo} 的指定版本: {version}")
-    else:
-        url = f"https://api.github.com/repos/{repo}/releases/latest"
-        info(f"获取 {repo} 的最新版本")
-
-    data = api_get_json(url, token)
-    tag_raw = data.get("tag_name")
-    if not isinstance(tag_raw, str) or not tag_raw:
-        fail(f"未能获取 {repo} 最新 release tag")
-    tag = str(tag_raw)
-    assets = data.get("assets") or []
-    if not assets:
-        fail(f"未在 {repo} 最新发布中找到 assets")
-    return tag, assets
-
-
-def wildcard_to_regex(pattern: str) -> re.Pattern:
-    # 将简单 * 通配转为完整正则
-    return re.compile("^" + re.escape(pattern).replace(r"\*", ".*") + "$")
-
-
-def find_asset_by_pattern(assets: List[dict], pattern: str) -> Optional[dict]:
-    rx = wildcard_to_regex(pattern)
-    for a in assets:
-        name = a.get("name", "")
-        if rx.match(name):
-            return a
-    return None
-
-
-def git_list_non_ignored_files(repo_root: Path) -> List[Path]:
-    """使用 git 列出未被忽略的文件（包含已追踪与未忽略的未追踪文件）。"""
     try:
-        out = subprocess.check_output(
-            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-            cwd=str(repo_root),
-        )
-        parts = [p for p in out.decode(errors="ignore").split("\0") if p]
-        return [repo_root / p for p in parts]
-    except Exception as e:
-        fail(f"无法获取 git 文件列表: {e}")
-        return []
-
-
-def prepare_source_copy(repo_root: Path, dest_dir: Path) -> None:
-    """清空并重建 releases/source_code，将未被 .gitignore 忽略的文件复制过去。
-
-    显式排除以 releases/ 开头的路径，避免自包含复制。
-    """
-    from scripts.json_utils import strip_interface_json_comments
-
-    if dest_dir.exists():
-        shutil.rmtree(dest_dir)
-    dest_dir.mkdir(parents=True, exist_ok=True)
-
-    files = git_list_non_ignored_files(repo_root)
-    for src in files:
-        rel = src.relative_to(repo_root)
-        # 跳过 releases/*，避免递归复制
-        if str(rel).startswith("releases/") or str(rel) == "releases":
-            continue
-        target = dest_dir / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        if src.is_symlink():
-            # 复制符号链接的目标内容
+        tag = subprocess.check_output(["git", "describe", "--tags", "--match", "v*"], cwd=REPO_ROOT, text=True).strip()
+    except (OSError, subprocess.CalledProcessError):
+        tag = "v0.0.0"
+        if not offline:
             try:
-                data = src.read_bytes()
-                target.write_bytes(data)
-            except Exception:
-                # 回退到常规复制
-                shutil.copy2(src, target)
-        elif src.is_file():
-            shutil.copy2(src, target)
-        # 目录由其中文件复制时自动创建，无需单独处理
-
-    # 修改 agent/main.py 的内容, 将 # init_python_env() 的注释取消掉
-    uncomment_lines = ["# init_python_env()"]
-
-    agent_main = dest_dir / "agent" / "main.py"
-    if agent_main.exists():
-        try:
-            text = agent_main.read_text(encoding="utf-8")
-            new_text = text
-            applied: List[str] = []
-            for commented in uncomment_lines:
-                target = commented.lstrip("#").strip()
-                pattern = rf"^([ \t]*)#\s*{re.escape(target)}"
-                if re.search(pattern, new_text, flags=re.MULTILINE):
-                    new_text = re.sub(
-                        pattern,
-                        rf"\1{target}",
-                        new_text,
-                        flags=re.MULTILINE,
-                    )
-                    applied.append(target)
-            if new_text != text:
-                agent_main.write_text(new_text, encoding="utf-8")
-                info("已取消 agent/main.py 中的注释: " + ", ".join(applied))
-            else:
-                info("agent/main.py 中未找到需要取消的注释")
-        except Exception as e:
-            warn(f"修改 agent/main.py 失败: {e}")
-    else:
-        warn("未找到 agent/main.py，无法取消注释 init_python_env()")
-    agent_main = dest_dir / "agent" / "main.py"
-    if agent_main.exists():
-        try:
-            text = agent_main.read_text(encoding="utf-8")
-            new_text = re.sub(
-                r"^[ \t]*#\s*init_python_env\(\)",
-                "init_python_env()",
-                text,
-                flags=re.MULTILINE,
-            )
-            if new_text != text:
-                agent_main.write_text(new_text, encoding="utf-8")
-                info("已取消 agent/main.py 中的 init_python_env() 注释")
-            else:
-                info("agent/main.py 中未找到被注释的 init_python_env()")
-        except Exception as e:
-            warn(f"修改 agent/main.py 失败: {e}")
-    else:
-        warn("未找到 agent/main.py，无法取消注释 init_python_env()")
-
-    # 读取并修改 assets/interface.json 中的 agent 字段
-    ## 先将 assets/interface.json  中的 // 注释全部去掉
-    strip_interface_json_comments(dest_dir / "assets" / "interface.json")
-
-    with open(dest_dir / "assets" / "interface.json", "r", encoding="utf-8") as f:
-        interface = json.load(f)
-    interface["agent"]["child_exec"] = "{PROJECT_DIR}/python/python.exe"
-    interface["agent"]["child_args"] = ["{PROJECT_DIR}/agent/main.py"]
-    with open(dest_dir / "assets" / "interface.json", "w", encoding="utf-8") as f:
-        json.dump(interface, f, ensure_ascii=False, indent=4)
-
-    # 拷贝 resource 目录
-    shutil.copytree(
-        repo_root / "resource",
-        dest_dir / "resource",
-        dirs_exist_ok=True,
-    )
+                url = "https://api.github.com/repos/AsterleedsGuild0/MaaStarResonance/releases/latest"
+                tag = api_get_json(url, token)["tag_name"]
+            except (OSError, ValueError, KeyError):
+                print(f"[WARN] 无法获取项目版本，使用 {tag} 生成临时标记")
+    today = datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%y%m%d%H%M")
+    return f"{tag}-{today}-{git_short_sha()}"
 
 
-def ensure_ocr_in_source_copy(repo_root: Path, source_copy_dir: Path) -> None:
-    """如果 OCR 模型目录在源代码副本中缺失，但在仓库本地存在，则补拷过去。
-
-    该目录通常较大，可能被 .gitignore 忽略，但 install.py 的 configure_ocr_model 依赖其存在。
-    """
-    src = repo_root / "assets" / "MaaCommonAssets" / "OCR"
-    dst = source_copy_dir / "assets" / "MaaCommonAssets" / "OCR"
-    if not dst.exists():
-        if src.exists():
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            info("检测到 OCR 目录未随源码副本复制，尝试从仓库本地补拷...")
-            shutil.copytree(src, dst, dirs_exist_ok=True)
-        else:
-            # 明确提示缺失，install.py 将无法继续
-            warn("缺少 assets/MaaCommonAssets/OCR（OCR 模型）。请将其放置于仓库本地后重试。")
-
-
-def download(url: str, out_file: Path, token: Optional[str]) -> None:
-    out_file.parent.mkdir(parents=True, exist_ok=True)
-    headers = {"User-Agent": "local-builder"}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    req = request.Request(url, headers=headers)
-    info(f"下载: {url} -> {out_file}")
-    with request.urlopen(req, timeout=600) as resp, open(out_file, "wb") as f:
-        shutil.copyfileobj(resp, f)
-
-
-def safe_unpack(archive: Path, dest_dir: Path) -> None:
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    # 交给 shutil.unpack_archive 处理常见格式(zip, tar, gztar, bztar, xztar)
-    try:
-        shutil.unpack_archive(str(archive), extract_dir=str(dest_dir))
-    except shutil.ReadError as e:
-        fail(f"无法解压 {archive.name}: {e}. 请手动解压后重试。")
-
-
-def replace_deps_from_extracted(extracted_root: Path, deps_dir: Path) -> None:
-    # 在解压根中寻找 bin/ 与 share/（可能存在一层目录包裹）
-    candidates = [extracted_root]
-    # 找到第一个包含 bin 或 share 的层次
-    found_root = None
-    for base in candidates + list(extracted_root.iterdir() if extracted_root.exists() else []):
-        if not base.exists() or not base.is_dir():
-            continue
-        if (base / "bin").is_dir() or (base / "share").is_dir():
-            found_root = base
-            break
-    if not found_root:
-        warn(f"在 {extracted_root} 未找到 bin/ 或 share/，可能包结构变化")
-        found_root = extracted_root
-
-    # 清空 deps/bin 与 deps/share 并写入
-    if (deps_dir / "bin").exists():
-        shutil.rmtree(deps_dir / "bin")
-    if (deps_dir / "share").exists():
-        shutil.rmtree(deps_dir / "share")
-    (deps_dir / "bin").mkdir(parents=True, exist_ok=True)
-
-    if (found_root / "bin").exists():
-        shutil.copytree(found_root / "bin", deps_dir / "bin", dirs_exist_ok=True)
-    if (found_root / "share").exists():
-        shutil.copytree(found_root / "share", deps_dir / "share", dirs_exist_ok=True)
-
-
-def copytree_ignore_existing(src: Path, dst: Path) -> None:
-    """递归复制 src 到 dst，但不覆盖已存在的文件。"""
-    for root, dirs, files in os.walk(src):
-        rel = Path(root).relative_to(src)
-        target_dir = dst / rel
-        target_dir.mkdir(parents=True, exist_ok=True)
-        for d in dirs:
-            (target_dir / d).mkdir(parents=True, exist_ok=True)
-        for f in files:
-            s = Path(root) / f
-            t = target_dir / f
-            if not t.exists():
-                shutil.copy2(s, t)
+def validate_tag(tag: str) -> None:
+    if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.+-]*", tag) or tag.endswith("."):
+        raise ValueError(f"不能用作构建目录或附件版本的标签: {tag!r}")
 
 
 def sha256_of(file_path: Path) -> str:
-    h = hashlib.sha256()
-    with open(file_path, "rb") as f:
-        for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    with file_path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def asset_name(repo: str, version: str, system: str, arch: str) -> str:
+    from scripts.install import mfa_rid
+
+    if repo == "MFAAvalonia":
+        extension = "zip" if system == "win" else "tar.gz"
+        return f"MFAAvalonia-{version}-{mfa_rid(system, arch)}.{extension}"
+    prefix = "MAA" if repo == "MaaFramework" else "MXU"
+    return f"{prefix}-{system}-{arch}-{version}.zip"
+
+
+def expected_sha256(repo: str, version: str, name: str, token: str | None) -> str | None:
+    if name in WINDOWS_SHA256:
+        return WINDOWS_SHA256[name]
+    release = api_get_json(f"https://api.github.com/repos/MaaXYZ/{repo}/releases/tags/{version}", token)
+    if release.get("tag_name") != version:
+        raise ValueError(f"MaaXYZ/{repo} 版本不符: 需要 {version}, 实际 {release.get('tag_name')}")
+    asset = next((a for a in release["assets"] if a["name"] == name), None)
+    if asset is None:
+        raise FileNotFoundError(f"MaaXYZ/{repo} {version} 缺少官方附件: {name}")
+    digest = asset.get("digest")
+    # GitHub 早期的 MFA / SDK 附件没有公开摘要，仍允许按指定版本装配。
+    if not digest and repo != "MXU":
+        return None
+    if not isinstance(digest, str) or not re.fullmatch(r"sha256:[a-fA-F0-9]{64}", digest):
+        raise ValueError(f"{name} 缺少有效的官方 SHA256 摘要")
+    return digest[7:].lower()
+
+
+def fetch_archive(repo: str, version: str, name: str, token: str | None, skip_deps: bool) -> tuple[Path, str]:
+    archive = RELEASES_DIR / "submodules" / repo / version / name
+    if skip_deps and not archive.is_file():
+        raise FileNotFoundError(f"--skip-deps 缺少缓存: {archive}")
+    expected = WINDOWS_SHA256.get(name) if skip_deps else expected_sha256(repo, version, name, token)
+    if repo == "MXU" and not expected:
+        raise ValueError(f"{name} 没有内置 SHA256，请去掉 --skip-deps 以查询官方摘要")
+
+    def verify(path: Path) -> str:
+        actual = sha256_of(path)
+        if expected and actual != expected:
+            raise ValueError(f"{name} SHA256 不匹配: 需要 {expected}, 实际 {actual}")
+        print(f"{name} SHA256: {actual}")
+        return actual
+
+    if archive.is_file():
+        return archive, verify(archive)
+
+    url = f"https://github.com/MaaXYZ/{repo}/releases/download/{version}/{name}"
+    print(f"下载: {url}")
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    # 公共下载可能跨域重定向，不向附件服务器转发 GitHub API 令牌。
+    with request.urlopen(url, timeout=600) as resp:
+        out = tempfile.NamedTemporaryFile(dir=archive.parent, suffix=".part", delete=False)
+        pending = Path(out.name)
+        try:
+            with out:
+                shutil.copyfileobj(resp, out)
+            digest = verify(pending)
+            pending.replace(archive)
+        finally:
+            pending.unlink(missing_ok=True)
+    return archive, digest
 
 
 def build_one(
-    os_name: str,
+    system: str,
     arch: str,
     tag: str,
-    token: Optional[str],
-    skip_deps: bool,
-    keep_archives: bool,
-    keep_staging: bool,
-    mfd_info: Tuple[str, List[dict]],
-    mfa_info: Optional[Tuple[str, List[dict]]],
-) -> Optional[Path]:
-    log_section(f"构建 {os_name}-{arch}")
-    # 为当前目标创建隔离的 staging 目录（位于 source_code 内）
-    staging_root = RELEASES_DIR / ".build" / tag / f"staging-{os_name}-{arch}"
-    staging_root.mkdir(parents=True, exist_ok=True)
-    MFD_REPO = "MaaXYZ/MaaFramework"
-    MFA_REPO = "MaaXYZ/MFAAvalonia"
-    mfd_tag, mfd_assets = mfd_info
-    if mfa_info:
-        mfa_tag, mfa_assets = mfa_info
-    else:
-        mfa_tag, mfa_assets = None, []
+    versions: dict[str, str],
+    token: str | None,
+    args: argparse.Namespace,
+) -> dict:
+    from scripts import install
 
-    # 0) 将 source_code 中的 "assets/**" 和 "**.py" 拷贝到 staging_root
-    for asset in (SOURCE_COPY_DST_DIR / "assets").rglob("*"):
-        if asset.is_file():
-            rel = asset.relative_to(SOURCE_COPY_DST_DIR)
-            target = staging_root / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(asset, target)
-    for py_file in SOURCE_COPY_DST_DIR.rglob("*.py"):
-        if py_file.is_file():
-            rel = py_file.relative_to(SOURCE_COPY_DST_DIR)
-            target = staging_root / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(py_file, target)
-    # 额外：复制 agent 目录下的非 .py 资源（如 JSON），避免运行期缺失数据文件
-    agent_src = SOURCE_COPY_DST_DIR / "agent"
-    if agent_src.exists():
-        copytree_ignore_existing(agent_src, staging_root / "agent")
-    # 拷贝必要的 README 与 LICENSE 文件以及 pyproject.toml
-    for doc in ["README.md", "LICENSE", "pyproject.toml"]:
-        src = SOURCE_COPY_DST_DIR / doc
-        if src.is_file():
-            shutil.copy2(src, staging_root / doc)
-
-    # 拷贝 resource 目录
-    res_src = SOURCE_COPY_DST_DIR / "resource"
-    res_dst = staging_root / "resource"
-    if res_src.exists():
-        shutil.copytree(
-            res_src,
-            res_dst,
-            dirs_exist_ok=True,
-        )
-    else:
-        warn("缺少 resource 目录，install.py 可能无法继续")
-
-    # 1) 下载/准备 MaaFramework -> deps/bin, deps/share
-    if not skip_deps:
-        # 查找 MaaFramework 资产（使用预先获取并缓存的列表）
-        maa_pattern = f"MAA-{os_name}-{arch}*"
-        maa_asset = find_asset_by_pattern(mfd_assets, maa_pattern)
-        if not maa_asset:
-            warn(f"未找到 {MFD_REPO} 资产: {maa_pattern}，跳过 {os_name}-{arch}")
-            return None
-        # 缓存路径（基于上游 tag）
-        cache_dir = SUBMODULES_DIR / "MaaFramework" / mfd_tag
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        archive_path = cache_dir / maa_asset["name"]
-        if not archive_path.exists():
-            info(f"缓存缺失，下载 MaaFramework 资产到 {archive_path}")
-            download(maa_asset["browser_download_url"], archive_path, token)
-        else:
-            info(f"复用已缓存 MaaFramework 资产: {archive_path.name}")
-        with tempfile.TemporaryDirectory() as td:
-            tmpdir = Path(td)
-            safe_unpack(archive_path, tmpdir)
-            # replace_deps_from_extracted(tmpdir, deps_dir)
-            # 将解压的 MaaFramework 内容复制到 build 目录的 deps/ 下。
-            shutil.copytree(tmpdir, staging_root / "deps", dirs_exist_ok=True)
-        # 不删除缓存文件；即使 keep_archives=False 也保留（缓存语义）
-    else:
-        info("--skip-deps: 跳过 MaaFramework 下载，期待使用 staging 内已存在的 deps/")
-
-    # 2) 非 Android 下载 MFAAvalonia -> MFA/<os>-<arch>/
-    mfa_dst_dir: Optional[Path] = None
-    if not skip_deps:
-        os_token = MFA_OS_MAP[os_name]
-        arch_token = MFA_ARCH_MAP[arch]
-        mfa_dst_dir = staging_root / "MFA"
-        mfa_dst_dir.mkdir(parents=True, exist_ok=True)
-        if mfa_tag is None:
-            warn("未获取 MFAAvalonia release 信息，跳过 MFA 部分")
-        else:
-            mfa_pattern = f"MFAAvalonia-*-{os_token}-{arch_token}*"
-            mfa_asset = find_asset_by_pattern(mfa_assets, mfa_pattern)
-            if mfa_asset:
-                cache_dir = SUBMODULES_DIR / "MFAAvalonia" / mfa_tag
-                cache_dir.mkdir(parents=True, exist_ok=True)
-                mfa_archive = cache_dir / mfa_asset["name"]
-                if not mfa_archive.exists():
-                    info(f"缓存缺失，下载 MFAAvalonia 资产到 {mfa_archive}")
-                    download(mfa_asset["browser_download_url"], mfa_archive, token)
-                else:
-                    info(f"复用已缓存 MFAAvalonia 资产: {mfa_archive.name}")
-                safe_unpack(mfa_archive, mfa_dst_dir)
+    gui = args.gui or "mfa"
+    target = f"{system}-{arch}"
+    print(f"\n=== 构建 {gui} {target} {tag} ===")
+    staging = RELEASES_DIR / ".build" / tag / f"staging-{gui}-{target}"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    out = RELEASES_DIR / tag
+    out.mkdir(exist_ok=True)
+    prefix = f"preview-{gui}" if args.gui else "MaaStarResonance"
+    archive = out / f"{prefix}-{target}-{tag}.zip"
+    archive.unlink(missing_ok=True)
+    if args.gui:
+        archive.with_suffix(".json").unlink(missing_ok=True)
+        archive.with_suffix(".sha256").unlink(missing_ok=True)
+    sources = {}
+    try:
+        for repo, version in versions.items():
+            name = asset_name(repo, version, system, arch)
+            path, digest = fetch_archive(repo, version, name, token, args.skip_deps)
+            sources[repo] = {"tag": version, "file": name, "sha256": digest}
+            destination = staging / ("deps" if repo == "MaaFramework" else gui.upper())
+            if name.endswith(".tar.gz"):
+                shutil.unpack_archive(path, destination, filter="data")
             else:
-                warn(f"未找到 {MFA_REPO} 资产: {mfa_pattern}，将仅生成核心产物")
-    elif skip_deps:
-        info("--skip-deps: 跳过 MFAAvalonia 下载")
+                shutil.unpack_archive(path, destination)
 
-    # 3) 调用 staging_root/install.py 生成基础产物
-    install_dir = staging_root / "install"
-    cmd = [sys.executable, "scripts/install.py", tag, os_name, arch]
-    run(cmd, cwd=staging_root)
-
-    if not install_dir.exists():
-        fail("staging/install 未生成，install.py 执行可能失败")
-
-    # 4) 合并 MFA 到 install/（不覆盖现有文件）
-    if mfa_dst_dir and any(mfa_dst_dir.iterdir()):
-        info("合并 MFA 到 install/ (忽略已存在)")
-        copytree_ignore_existing(mfa_dst_dir, install_dir)
-        # MFA 预编译包仍附带 5.x；覆盖 UI 实际搜索的 RID 目录，避免 Agent 协议不一致。
-        shutil.copytree(
-            staging_root / "deps" / "bin",
-            install_dir / "runtimes" / f"{os_token}-{arch_token}" / "native",
-            dirs_exist_ok=True,
-        )
-
-    # 5) 打包并返回包路径
-    (RELEASES_DIR / tag).mkdir(parents=True, exist_ok=True)
-    artifact_name = f"MaaStarResonance-{os_name}-{arch}-{tag}"
-    base = RELEASES_DIR / tag / artifact_name
-    archive_file = shutil.make_archive(str(base), "zip", root_dir=str(install_dir))
-    # 清理 staging
-    if not keep_staging:
-        try:
-            shutil.rmtree(staging_root)
-        except Exception:
-            pass
-    info(f"产物: {archive_file}")
-    return Path(archive_file)
+        install.assemble(tag, system, arch, gui, staging)
+        # 归档完成前不使用最终文件名，失败时也不会将上次的包当成本次产物。
+        pending = Path(shutil.make_archive(str(staging / "package"), "zip", root_dir=staging / "install"))
+        digest = sha256_of(pending)
+        pending.replace(archive)
+        print(f"产物: {archive}")
+        return {"file": archive.name, "sha256": digest, "os": system, "arch": arch, "upstream": sources}
+    finally:
+        if not args.keep_staging:
+            shutil.rmtree(staging)
 
 
-def write_release_metadata(tag: str, artifacts: List[Path], upstream: Optional[dict] = None) -> None:
-    """在 releases/<tag>/ 下写入 SHA256SUMS.txt 与 release.json。"""
-    rel_dir = RELEASES_DIR / tag
-    # 写 SHA256SUMS
-    lines = []
-    for p in artifacts:
-        lines.append(f"{sha256_of(p)}  {p.name}")
-    (rel_dir / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-    # 写 release.json（简版）
+def write_release_metadata(tag: str, gui: str | None, versions: dict[str, str], artifacts: list[dict]) -> None:
+    out = RELEASES_DIR / tag
+    if gui:
+        archive = out / artifacts[0]["file"]
+        sums = archive.with_suffix(".sha256")
+        metadata = archive.with_suffix(".json")
+    else:
+        sums = out / "SHA256SUMS.txt"
+        metadata = out / "release.json"
+    sums.write_text("".join(f"{a['sha256']}  {a['file']}\n" for a in artifacts), encoding="utf-8")
     meta = {
         "tag": tag,
+        "gui": gui or "mfa",
         "created_at": datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(),
-        "git": {
-            "short_sha": git_short_sha(),
-        },
-        "artifacts": [{"file": p.name, "sha256": sha256_of(p)} for p in artifacts],
+        "git": {"short_sha": git_short_sha()},
+        "artifacts": artifacts,
+        "upstream": {repo: {"tag": version} for repo, version in versions.items()},
     }
-    if upstream:
-        meta["upstream"] = upstream
-    (rel_dir / "release.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    metadata.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def load_github_token_from_config() -> Optional[str]:
-    """从 scripts/config.toml 加载 github_token（若存在）。优先级最高。"""
+def load_github_token_from_config() -> str | None:
     cfg_path = REPO_ROOT / "scripts" / "config.toml"
-    if not cfg_path.exists():
+    if not cfg_path.is_file():
         return None
     try:
-        # Python 3.11+ 标准库
-        import tomllib  # type: ignore
-
-        data = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
-        token = data.get("github_token")
+        token = tomllib.loads(cfg_path.read_text(encoding="utf-8")).get("github_token")
         if isinstance(token, str) and token.strip():
             return token.strip()
-    except Exception as e:
-        warn(f"读取 scripts/config.toml 失败: {e}")
+    except (OSError, ValueError):
+        print("[WARN] 无法读取 scripts/config.toml，继续使用命令行或环境变量")
     return None
 
 
-def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="在本机装配并打包多平台产物")
-    ap.add_argument("--tag", dest="tag", help="版本标签，如 v1.2.3；若省略，将自动生成临时标记")
-    ap.add_argument(
-        "--maafw-version",
-        dest="maafw_version",
-        help="指定 MaaFramework 版本标签；默认 v6.1.0-rc.1（可用 MAAFW_VERSION 覆盖）",
-    )
-    ap.add_argument(
-        "--mfaa-version",
-        dest="mfaa_version",
-        help="指定 MFAAvalonia 版本标签；默认 v2.17.0-beta.1（可用 MFAA_VERSION 覆盖）",
-    )
-    ap.add_argument(
-        "--skip-deps",
-        action="store_true",
-        help="跳过依赖(MaaFramework/MFAAvalonia)下载",
-    )
-    ap.add_argument("--keep-archives", action="store_true", help="保留下载的压缩包")
-    ap.add_argument(
-        "--keep-staging",
-        action="store_true",
-        help="保留 staging 工作目录（默认构建完成后清理）",
-    )
-    ap.add_argument("--github-token", dest="token", help="可选 GitHub Token(提升速率限制)")
-    ap.add_argument("--only-os", help="仅构建指定 OS，逗号分隔，例如: win,linux")
-    ap.add_argument("--only-arch", help="仅构建指定架构，逗号分隔，例如: x86_64,aarch64")
-    ap.add_argument("--exclude", help="排除的 <os>:<arch>，逗号分隔，例如: win:x86_64")
+    ap.add_argument("--tag", help="版本标签，如 v1.2.3；若省略，将自动生成临时标记")
+    ap.add_argument("--gui", choices=("mfa", "mxu"), help="显式选择客户端生成测试包；省略生成原名 MFA 包")
+    ap.add_argument("--maafw-version", help="MaaFramework 标签，默认 v6.1.0-rc.1（MAAFW_VERSION）")
+    ap.add_argument("--mfaa-version", help="MFAAvalonia 标签，默认 v2.17.0-beta.1（MFAA_VERSION）")
+    ap.add_argument("--mxu-version", help="MXU 标签，默认 v2.13.1（MXU_VERSION）")
+    ap.add_argument("--skip-deps", action="store_true", help="离线使用缓存附件；MXU 仅支持内置摘要版本")
+    ap.add_argument("--keep-archives", action="store_true", help="保留下载的压缩包（默认已缓存）")
+    ap.add_argument("--keep-staging", action="store_true", help="保留 staging 工作目录")
+    ap.add_argument("--github-token", dest="token", help="可选 GitHub Token（提升 API 速率限制）")
+    ap.add_argument("--only-os", help="仅构建指定 OS，逗号分隔，例如 win,linux；MXU 默认仅 win")
+    ap.add_argument("--only-arch", help="仅构建指定架构，逗号分隔，例如 x86_64,aarch64")
+    ap.add_argument("--exclude", help="排除的 <os>:<arch>，逗号分隔，例如 win:x86_64")
     return ap.parse_args(argv)
 
 
-def filter_matrix(only_os: Optional[str], only_arch: Optional[str], exclude: Optional[str]) -> List[Tuple[str, str]]:
-    matrix = PLATFORM_MATRIX[:]
-    if only_os:
-        allowed_os = {x.strip() for x in only_os.split(",") if x.strip()}
-        matrix = [m for m in matrix if m[0] in allowed_os]
-    if only_arch:
-        allowed_arch = {x.strip() for x in only_arch.split(",") if x.strip()}
-        matrix = [m for m in matrix if m[1] in allowed_arch]
-    if exclude:
-        ex_set = {tuple(x.strip().split(":", 1)) for x in exclude.split(",") if ":" in x}
-        matrix = [m for m in matrix if m not in ex_set]
+def filter_matrix(args: argparse.Namespace) -> list[tuple[str, str]]:
+    systems = {os_name for os_name, _ in PLATFORM_MATRIX}
+    arches = {arch for _, arch in PLATFORM_MATRIX}
+    selected_os = {s.strip() for s in args.only_os.split(",")} if args.only_os else systems
+    selected_arch = {s.strip() for s in args.only_arch.split(",")} if args.only_arch else arches
+    if args.gui == "mxu":
+        if args.only_os and selected_os != {"win"}:
+            raise ValueError("MXU 仅支持 Windows (--only-os win)")
+        selected_os = {"win"}
+    if not selected_os <= systems or not selected_arch <= arches:
+        raise ValueError(f"不支持的目标: {args.only_os} {args.only_arch}")
+    excluded = {s.strip() for s in args.exclude.split(",")} if args.exclude else set()
+    matrix = [
+        (system, arch)
+        for system, arch in PLATFORM_MATRIX
+        if system in selected_os and arch in selected_arch and f"{system}:{arch}" not in excluded
+    ]
+    if not matrix:
+        raise ValueError("没有需要构建的目标")
     return matrix
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-
-    # 准备 releases/source_code：基于 .gitignore 复制仓库内容
-    log_section("准备源代码副本 releases/source_code")
-    prepare_source_copy(REPO_ROOT, SOURCE_COPY_DST_DIR)
-    # 补拷 OCR 模型（若有）
-    ensure_ocr_in_source_copy(REPO_ROOT, SOURCE_COPY_DST_DIR)
-    # 清理构建目录
-    shutil.rmtree(RELEASES_DIR / ".build", ignore_errors=True)
-
-    # 读取 token 优先级：scripts/config.toml > CLI 参数 > 环境变量
-    token = load_github_token_from_config() or args.token or os.environ.get("GITHUB_TOKEN")
-    tag = compute_tag(args.tag, token)
-    log_section(f"版本标记: {tag}")
-
-    matrix = filter_matrix(args.only_os, args.only_arch, args.exclude)
-    if not matrix:
-        warn("没有需要构建的目标")
-        return 0
-
-    # 预先获取上游 release 信息（减少重复请求与下载）
-    log_section("获取上游依赖 release 信息（用于缓存）")
-    selected_maafw_version = args.maafw_version or os.environ.get("MAAFW_VERSION") or "v6.1.0-rc.1"
-    selected_mfaa_version = args.mfaa_version or os.environ.get("MFAA_VERSION") or "v2.17.0-beta.1"
-    info(f"使用指定的 MaaFramework 版本: {selected_maafw_version}")
-    info(f"使用指定的 MFAAvalonia 版本: {selected_mfaa_version}")
-
-    maafw_info: Tuple[str, List[dict]] = get_release_info("MaaXYZ/MaaFramework", token, version=selected_maafw_version)
-    mfa_avalonia_info: Optional[Tuple[str, List[dict]]] = None
-    try:
-        mfa_avalonia_info = get_release_info("MaaXYZ/MFAAvalonia", token, version=selected_mfaa_version)
-    except Exception as e:
-        warn(f"获取 MFAAvalonia release 失败: {e} — 将跳过 MFA 部分")
-
-    artifacts: List[Path] = []
-    for os_name, arch in matrix:
-        try:
-            artifact = build_one(
-                os_name,
-                arch,
-                tag,
-                token,
-                args.skip_deps,
-                args.keep_archives,
-                args.keep_staging,
-                maafw_info,
-                mfa_avalonia_info,
-            )
-            if artifact:
-                artifacts.append(artifact)
-        except SystemExit:
-            raise
-        except Exception as e:
-            warn(f"构建 {os_name}-{arch} 失败: {e}")
-
-    if artifacts:
-        upstream_meta = {
-            "MaaFramework": {"tag": maafw_info[0]},
-        }
-        if mfa_avalonia_info:
-            upstream_meta["MFAAvalonia"] = {"tag": mfa_avalonia_info[0]}
-        write_release_metadata(tag, artifacts, upstream=upstream_meta)
-        log_section("完成")
-        for p in artifacts:
-            info(f"生成: {p}")
-        info(f"目录: {RELEASES_DIR / tag}")
-        return 0
+    matrix = filter_matrix(args)
+    token = None if args.skip_deps else load_github_token_from_config() or args.token or os.environ.get("GITHUB_TOKEN")
+    tag = compute_tag(args.tag, token, args.skip_deps)
+    versions = {
+        "MaaFramework": args.maafw_version or os.environ.get("MAAFW_VERSION") or DEFAULT_VERSIONS["MaaFramework"]
+    }
+    if args.gui == "mxu":
+        versions["MXU"] = args.mxu_version or os.environ.get("MXU_VERSION") or DEFAULT_VERSIONS["MXU"]
     else:
-        warn("没有成功的产物。")
-        return 2
+        versions["MFAAvalonia"] = args.mfaa_version or os.environ.get("MFAA_VERSION") or DEFAULT_VERSIONS["MFAAvalonia"]
+    for label in (tag, *versions.values()):
+        validate_tag(label)
+    if not args.gui:
+        for name in ("SHA256SUMS.txt", "release.json"):
+            (RELEASES_DIR / tag / name).unlink(missing_ok=True)
+    artifacts = []
+    for system, arch in matrix:
+        artifact = build_one(system, arch, tag, versions, token, args)
+        if args.gui:
+            write_release_metadata(tag, args.gui, versions, [artifact])
+        else:
+            artifacts.append(artifact)
+    if artifacts:
+        write_release_metadata(tag, None, versions, artifacts)
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, shutil.ReadError) as exc:
+        sys.exit(f"[ERROR] {exc}")
