@@ -90,6 +90,13 @@ jobs:
 
   prepare-wheels:
     runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - rid: win-x64
+            wheel_platform: win_amd64
+          - rid: win-arm64
+            wheel_platform: win_arm64
     steps:
       - uses: actions/setup-python@v7
         with:
@@ -102,15 +109,16 @@ jobs:
         shell: pwsh
         run: |
           python scripts/download_wheels.py `
-            --platform win_amd64 `
+            --platform ${{ matrix.wheel_platform }} `
             --python-version 3.13 `
             --abi cp313 `
-            --dest resource/wheels/win-x64
+            --dest resource/wheels/${{ matrix.rid }}
 
       - uses: actions/upload-artifact@v7
         with:
-          name: wheels-win-x64
-          path: resource/wheels/win-x64
+          name: wheels-${{ matrix.rid }}
+          path: resource/wheels/${{ matrix.rid }}
+          if-no-files-found: error
 
 
   install:
@@ -122,9 +130,11 @@ jobs:
           - os: windows-latest
             platform: win
             arch: x86_64
+            rid: win-x64
           - os: windows-latest
             platform: win
             arch: aarch64
+            rid: win-arm64
       fail-fast: false
     runs-on: ${{ matrix.os }}
 
@@ -183,10 +193,10 @@ jobs:
         shell: pwsh
         run: |
           cd MFA-src
-          dotnet publish MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj -c Release -r win-${{ matrix.arch == 'x86_64' && 'x64' || 'arm64' }} --self-contained true
+          dotnet publish MFAAvalonia.Desktop/MFAAvalonia.Desktop.csproj -c Release -r ${{ matrix.rid }} --self-contained true
           cd ..
           New-Item -ItemType Directory -Force -Path MFA | Out-Null
-          Copy-Item -Path "MFA-src/bin/AnyCPU/Release/win-${{ matrix.arch == 'x86_64' && 'x64' || 'arm64' }}/publish/*" -Destination "MFA" -Recurse -Force
+          Copy-Item -Path "MFA-src/bin/AnyCPU/Release/${{ matrix.rid }}/publish/*" -Destination "MFA" -Recurse -Force
 
       # 缓存 resource 目录下的所有资源文件,以便后续 Action 运行时可以直接使用缓存的资源文件, 避免重复下载浪费时间和流量
       - name: Cache Resources
@@ -217,7 +227,7 @@ jobs:
               PYTHON_URL="https://www.python.org/ftp/python/3.13.7/python-3.13.7-embed-arm64.zip"
             fi
             echo "Downloading embeddable Python from ${PYTHON_URL}..."
-            curl -L -o "${EMBEDDABLE_PYTHON_DIR}/python-3.13.7-embed-${{ matrix.arch }}.zip" "${PYTHON_URL}"
+            curl -fL -o "${EMBEDDABLE_PYTHON_DIR}/python-3.13.7-embed-${{ matrix.arch }}.zip" "${PYTHON_URL}"
           else
             echo "便携版Python目前仅支持Windows系统, 对于${{ matrix.platform }}系统将跳过下载步骤."
           fi
@@ -227,21 +237,13 @@ jobs:
         if: steps.resource-cache-python-embeddable-zip-and-get-pip.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          curl -L -o ./resource/get-pip.py https://bootstrap.pypa.io/get-pip.py
-
-      # 根据项目 pyproject.toml 下载离线的 Python Wheels 包到 ./resource/wheels 目录下
-      # - name: Download Windows Python Wheels
-      #   # if: steps.resource-cache.outputs.cache-hit != 'true'
-      #   shell: bash
-      #   run: |
-      #     python scripts/download_wheels.py  --platform win_amd64 --python-version 3.13 --abi cp313 --dest ./resource/wheels  --extra "colorama>=0.4.6"
+          curl -fL -o ./resource/get-pip.py https://bootstrap.pypa.io/get-pip.py
 
       - name: Download wheels artifact
-        if: matrix.platform == 'win' && matrix.arch == 'x86_64'
         uses: actions/download-artifact@v8
         with:
-          name: wheels-win-x64
-          path: resource/wheels/win-x64
+          name: wheels-${{ matrix.rid }}
+          path: resource/wheels/${{ matrix.rid }}
 
 
       - name: Install

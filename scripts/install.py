@@ -126,42 +126,42 @@ def install_agent():
 
 # 安装 embeddable python(仅适用于 Windows)
 def install_embed_python():
-    if platform == "win":
-        embed_python_install_path = install_path / "python"
-        print(f"当前平台为 {platform} {arch}, 运行 embeddable python 安装")
-        # 打印 working_dir/resource/embeddable_python_zip 下的所有文件
-        print("以下是可用的 embeddable python zip 文件:")
-        for file in (working_dir / "resource/embeddable_python_zip").iterdir():
-            print(f" - {file.name}")
-        embed_python_zip_path = working_dir / "resource/embeddable_python_zip" / f"python-3.13.7-embed-{arch}.zip"
-        # 解压 zip 文件到目标路径
-        shutil.unpack_archive(embed_python_zip_path, embed_python_install_path, "zip")
-        # 修改 install_path / "python/python313._pth" 文件, 添加一行 "import site" 以及"..\agent"
-        pth_file_path = embed_python_install_path / "python313._pth"
-        with open(pth_file_path, "a", encoding="utf-8") as f:
-            f.write("\nimport site\n")
-            f.write(r"..\agent")
-    else:
+    if platform != "win":
         print(f"当前平台为 {platform} {arch}, 暂不支持 embeddable python 安装")
+        return
+
+    from scripts.windows_python import PYTHON_VERSION, target_for, validate_interpreter
+
+    target_for(arch)
+    archive = working_dir / "resource" / "embeddable_python_zip" / f"python-{PYTHON_VERSION}-embed-{arch}.zip"
+    directory = install_path / "python"
+    directory.mkdir(parents=True)
+    shutil.unpack_archive(archive, directory, "zip")
+    with (directory / "python313._pth").open("a", encoding="utf-8") as stream:
+        stream.write("\nimport site\n..\\agent\n")
+    validate_interpreter(directory, arch)
 
 
 # 拷贝 python wheels 以及 get-pip.py 和 pyproject.toml
 def copy_python_wheels():
-    # 目前只对 Windows x64 下载了 wheels
-    if platform != "win" or arch != "x86_64":
+    if platform != "win":
         print(f"当前平台为 {platform} {arch}, 跳过 wheels 拷贝步骤")
         return
-    wheels_source_path = working_dir / "resource" / "wheels" / "win-x64"
-    wheels_target_path = install_path / "deps" / "wheels"
-    shutil.copytree(wheels_source_path, wheels_target_path, dirs_exist_ok=True)
 
-    get_pip_source_path = working_dir / "resource" / "get-pip.py"
-    get_pip_target_path = install_path / "deps" / "get-pip.py"
-    shutil.copy2(get_pip_source_path, get_pip_target_path)
+    from scripts.windows_python import target_for, validate_get_pip, validate_wheels
 
-    pyproject_source_path = working_dir / "pyproject.toml"
-    pyproject_target_path = install_path / "pyproject.toml"
-    shutil.copy2(pyproject_source_path, pyproject_target_path)
+    wheels = working_dir / "resource" / "wheels" / target_for(arch).wheel_dir
+    get_pip = working_dir / "resource" / "get-pip.py"
+    pyproject = working_dir / "pyproject.toml"
+    validate_get_pip(get_pip, arch)
+    validate_wheels(wheels, pyproject, arch)
+
+    destination = install_path / "deps" / "wheels"
+    destination.mkdir(parents=True)
+    for wheel in wheels.glob("*.whl"):
+        shutil.copy2(wheel, destination)
+    shutil.copy2(get_pip, install_path / "deps")
+    shutil.copy2(pyproject, install_path)
 
 
 if __name__ == "__main__":
