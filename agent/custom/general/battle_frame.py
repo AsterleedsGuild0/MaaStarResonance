@@ -65,15 +65,19 @@ class BattleFrame:
         return ReviveState.ALIVE
 
 
+def capture_battle_frame(context: Context) -> BattleFrame:
+    capture = context.tasker.controller.post_screencap().wait()
+    image = capture.get() if capture.succeeded else None
+    if image is None or not image.size:
+        raise BattleError("截图失败")
+    return BattleFrame(context, image)
+
+
 def battle_frames(context: Context) -> Iterator[BattleFrame]:
     next_wake_check = 0.0
     while not context.tasker.stopping:
         start = time.monotonic()
-        capture = context.tasker.controller.post_screencap().wait()
-        image = capture.get() if capture.succeeded else None
-        if image is None or not image.size:
-            raise BattleError("截图失败")
-        frame = BattleFrame(context, image)
+        frame = capture_battle_frame(context)
         if start < next_wake_check:
             yield frame
         elif not frame.match("从省电模式唤醒", click=True):
