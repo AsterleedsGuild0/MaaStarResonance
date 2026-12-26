@@ -472,7 +472,7 @@ class AutoFishingAction(CustomAction):
                 "通用文字识别",
                 img,
                 pipeline_override={
-                    "通用文字识别": {"expected": fish_equipment, "roi": [134, 153, 1022, 297]}
+                    "通用文字识别": {"expected": fish_equipment, "roi": [108, 131, 1063, 333]}
                 },
             )
             if not ocr_result or not ocr_result.hit:
