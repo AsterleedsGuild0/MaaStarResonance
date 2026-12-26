@@ -31,14 +31,14 @@ agent = ["**/*"]
 [tool.setuptools]
 include-package-data = true
 
-# isort检查工具配置
-[tool.isort]
-src_paths = ["agent", "scropts"]
-force_single_line = false
-multi_line_output = 0
-include_trailing_comma = false
-ensure_newline_before_comments = true
-line_length = 120
-combine_as_imports = true
-lines_between_sections = 1
-sections = ["STDLIB", "THIRDPARTY", "FIRSTPARTY"]
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+include = ["*.py", "*.pyi"]
+extend-exclude = ["assets/MaaCommonAssets", "agent/plugins", "android/MaaFwApp"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true

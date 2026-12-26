@@ -15,13 +15,12 @@ applyTo: " **/*.py, src/**/*.py, tests/**/*.py"
 
 ## 代码风格
 
-- 使用 Black 进行代码格式化
-- 使用 isort 排序导入
+- 使用 Ruff 格式化、检查代码并排序导入，规则以 `pyproject.toml` 为准
 - 遵循 PEP 8 命名规范：
   - 函数和变量使用 snake_case
   - 类使用 PascalCase
   - 常量使用 UPPER_CASE
-- 最大行长度为 88 个字符（Black 默认）
+- 格式化目标行宽为 120 个字符
 - 优先使用绝对导入
 - 始终优先考虑代码可读性和清晰性。
 - 为每个函数编写清晰简明的注释。
@@ -61,7 +60,7 @@ applyTo: " **/*.py, src/**/*.py, tests/**/*.py"
 ## 开发流程
 
 - 使用虚拟环境（venv）
-- 实现 pre-commit 钩子
+- 用 `prek run --files <改动文件路径>` 运行提交检查，检查自动修改的内容
 - 使用合适的 Git 工作流
 - 遵循语义化版本控制
 - 实现 CI/CD 流程

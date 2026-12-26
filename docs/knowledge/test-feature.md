@@ -182,11 +182,12 @@ uv run --locked python -m unittest discover -s tests -p test_android_packaging.p
 
 先按[配置提交检查](../开发者文档/content/个性化配置.md#配置提交检查)安装 prek。`prek run` 检查暂存文件，`prek run --all-files` 检查所有受版本控制的文件。两者都使用 `.pre-commit-config.yaml`：
 
+- Python 文件先运行 `ruff-check`，再运行 `ruff-format`。前者检查代码并自动整理导入，后者格式化整个文件。只传入本次改动的文件，例如 `prek run --files agent/utils/param_utils.py`。检查差异并处理剩余诊断后再提交。Ruff 不替代类型检查、Agent 注册或运行验证。
 - oxipng 压缩 PNG 并移除可安全删除的元数据，不验证图片识别结果。
 - Prettier 处理 YAML/JSON，解析错误会导致检查失败。当前没有启用 `--check` 或 `--write`，通过不代表排版一致。
 - markdownlint-cli2 仅处理 `docs/**` 和根 `README.md` 中匹配的 Markdown，带有 `--fix`，不覆盖所有根目录 Markdown 文件。
 
-这些 hook 可能改写文件，首次运行还可能下载工具环境。运行后需检查实际修改；`--all-files` 表示扩大候选文件集合，不会绕过各 hook 的文件类型和路径限制。它们不执行资源加载、Python 单元测试或模拟器任务。
+这些钩子可能改写文件，首次运行还可能下载工具环境。`--all-files` 不会绕过各钩子的文件类型和路径限制，但会格式化所有匹配的 Python 文件，不适合日常局部修改。钩子不执行资源加载、Python 单元测试或模拟器任务。
 
 ### 不可完全脚本化的部分
 

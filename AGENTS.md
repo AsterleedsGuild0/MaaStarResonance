@@ -56,7 +56,7 @@ flowchart LR
 | `uv run python scripts/check_resource.py assets/resource/base` | 资源加载检查；不是单元测试或游戏流程测试。 |
 | `uv tool install prek` | Install the Git hook runner outside `.venv`. Keep it out of `[project].dependencies`, which feeds Windows wheel downloads. |
 | `prek install` | Install the hooks from `.pre-commit-config.yaml` for this checkout, including when migrating from pre-commit. |
-| `prek run --files <paths>` | Check changed files. Markdown and PNG hooks may rewrite them. Reserve `prek run --all-files` for intentional repository-wide checks. |
+| `prek run --files <paths>` | Check changed files. Python, Markdown and PNG hooks may rewrite them. Reserve `prek run --all-files` for intentional repository-wide checks. |
 | `npm ci` | 按 `package-lock.json` 安装文档站依赖。 |
 | `npm start` | 启动文档开发服务器。 |
 | `npm run docs:check` | 执行 Docusaurus 构建并检查链接；与 `npm run build` 相同，会生成产物。 |
@@ -74,8 +74,8 @@ flowchart LR
 - **参数与依赖**：通过 `Context` / `RunArg` 获取运行上下文，复用 `CustomActionParam` 和 `agent/attach/`。
   装饰器提供 Attach 函数的行为，只有 docstring 或 `...` 的函数体不是待实现桩；不另建配置副本或 DI 容器。
 - **执行与状态**：沿用同步回调和 `post_*().wait()`；长循环检查 `context.tasker.stopping`，每次 `run` 重置任务状态。使用 `agent.logger.logger`，按回调契约返回失败，不能只记日志后伪报成功。
-- **Formatting**: Use four spaces, type hints and absolute imports in Python. The editor uses Black and isort (120 columns); neither runs through prek.
-  Follow `.prettierrc` for JSON, YAML and array wrapping. Avoid repository-wide reformatting.
+- **Python**: Use four spaces, type hints and absolute imports. Ruff reads `pyproject.toml` (Python 3.11, 120 columns); Pylance handles type checking. Run `prek run --files <changed Python paths>` to lint, sort imports and format. Review unused imports for registration side effects before removing them.
+- **Formatting**: Follow `.prettierrc` for JSON, YAML and array wrapping. Avoid repository-wide reformatting.
 - **文档**：沿用页面的 front matter、中文正文、带语言的代码块和相对链接。移动页面时同步侧栏、入口和首页引用。
 
 ## Important Files

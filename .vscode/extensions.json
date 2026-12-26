@@ -1,6 +1,6 @@
 {
     "recommendations": [
-        "ms-python.black-formatter",
+        "charliermarsh.ruff",
         "nekosu.maa-support",
         "davidanson.vscode-markdownlint",
         "tamasfe.even-better-toml",
@@ -10,7 +10,6 @@
         "github.vscode-pull-request-github",
         "ms-python.vscode-pylance",
         "ms-python.debugpy",
-        "uvdream.git-commit-lint-vscode",
-        "ms-python.isort"
+        "uvdream.git-commit-lint-vscode"
     ]
 }
