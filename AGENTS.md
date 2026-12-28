@@ -72,7 +72,7 @@ For game tasks, have MFAAvalonia or Maa Pipeline Support load `assets/interface.
 - **Parameters:** Use `Context` and `RunArg`. Reuse `CustomActionParam` for action-local parameters and decorated `agent/attach/` readers for shared settings. `attach` is optional. Decorators implement readers whose bodies contain only a docstring or `...`; these are not stubs. Keep a single source of truth; do not introduce a separate configuration layer or DI container.
 - **Frames:** Reuse one screenshot for related checks of the same state. After a click, wait or transition, capture again before making a new decision. For revocable prompts, recheck after the required delay and use the fresh match for the click. Never act on a stale box.
 - **Execution:** Follow synchronous callbacks and `post_*().wait()`. Keep mutable state per task and reset it on each `run`. Use `time.monotonic()` for elapsed time. Check `context.tasker.stopping` in long loops, after waits and before new input. Release held inputs on exit. Log via `agent.logger.logger` and report failure according to the callback contract, not just in logs.
-- **Python:** Use four spaces, type hints, absolute imports, `snake_case` functions/variables and `PascalCase` classes. Ruff reads `pyproject.toml` (Python 3.11, 120 columns); Pylance handles type checking. Run `prek run --files <changed Python paths>` to lint, sort imports and format. Review unused imports for registration side effects before removing them.
+- **Python:** Use four spaces, type hints, absolute imports, `snake_case` functions/variables and `PascalCase` classes. Ruff reads `pyproject.toml` (Python 3.12, 120 columns); Pylance handles type checking. Run `prek run --files <changed Python paths>` to lint, sort imports and format. Review unused imports for registration side effects before removing them.
 - **Formatting:** Follow `.prettierrc` for JSON, YAML and array wrapping. Avoid repository-wide reformatting.
 - **Site content:** Preserve front matter, Chinese prose, language-tagged code blocks and relative links. Update sidebars, entry pages and homepage references when moving pages.
 
@@ -95,7 +95,7 @@ Use `pyproject.toml`, `uv.lock` and `package.json` for dependencies and commands
 
 ## Runtime & Tooling
 
-- Use **uv** and `uv run` rather than system packages. Python minimum: 3.11; `.python-version` selects 3.13. Check `pyproject.toml`, `uv.lock` and the Android build configuration for MaaFW pins.
+- Use **uv** and `uv run` rather than system packages. Python minimum: 3.12; `.python-version` selects 3.13. Check `pyproject.toml`, `uv.lock` and the Android build configuration for MaaFW pins.
 - The development PI uses `.venv/Scripts/python.exe`. A cross-platform build matrix does not make the entry point portable. CI packages Windows x64/ARM64 and Android arm64/x64. Desktop UI builds require .NET 10; see `android/build-config.json` and workflows for Android tooling.
 - Use **Node.js >=20 and npm** for the site. Keep `package-lock.json`; do not add a second lockfile.
 - Never print or commit tokens from `scripts/config.toml`. Do not treat machine-specific paths in `assets/config/` as defaults. Start migrations with `--dry-run`. Changelog generation and packaging write files; do not use them as read-only probes.

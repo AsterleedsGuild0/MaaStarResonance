@@ -101,7 +101,7 @@ uv run --locked python scripts/check_resource.py assets/resource/base
 
 单独验证 Python 注册时，在另一个进程中导入目标模块，检查导入异常和重复注册错误。不要在资源检查进程里混用 `AgentServer` 和 `Resource()`：Agent 服务端库不提供创建资源的接口。导入成功也不代表客户端已连接或能执行回调。
 
-当前 `.github/workflows/check.yml` 在 `macos-latest` 上执行 `python -m pip install --upgrade maafw --pre`，再用该 Python 运行资源检查；虽然安装了 uv，但没有通过 `uv sync` 使用项目锁定环境。因此 CI 可能使用不同的 MaaFramework 版本，其结果不能视为本地锁定版本或 Windows 模拟器运行结果。
+`.github/workflows/check.yml` 在 `macos-latest` 上使用 `uv sync --locked --no-install-project` 安装锁定的依赖，分别检查 RapidFuzz 原生和纯 Python 后端的文字匹配。资源加载检查仍使用系统 Python 通过 `python -m pip install --upgrade maafw --pre` 安装的版本，可能与锁定版本不同。两项检查都不能替代 Windows 模拟器或 Android 真机验收。
 
 ---
 

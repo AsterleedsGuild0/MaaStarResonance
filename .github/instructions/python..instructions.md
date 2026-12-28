@@ -10,7 +10,7 @@ applyTo: " **/*.py, src/**/*.py, tests/**/*.py"
 - 使用 src 布局，如 `src/your_package_name/`
 - 测试代码放在与 `src/` 平行的 `tests/` 目录
 - 配置文件放在 `config/` 或使用环境变量, 如果配置比较少可以放在 `config.toml` 里
-- 使用 uv 管理项目依赖, 相应的依赖项存储在 `pyproject.toml`, python 版本要求 >=3.11
+- 使用 uv 管理项目依赖, 相应的依赖项存储在 `pyproject.toml`, python 版本要求 >=3.12
 - 静态文件放在 `static/` 目录
 
 ## 代码风格

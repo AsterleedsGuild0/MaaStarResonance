@@ -80,7 +80,7 @@
                 "--maafw-version",
                 "v6.1.0-rc.1",
                 "--mfaa-version",
-                "v2.17.0-beta.1"
+                "v2.17.0"
             ]
         },
         {
@@ -91,7 +91,7 @@
             "console": "integratedTerminal",
             "env": {
                 "MAAFW_VERSION": "v6.1.0-rc.1",
-                "MFAA_VERSION": "v2.17.0-beta.1",
+                "MFAA_VERSION": "v2.17.0",
                 "GITHUB_TOKEN": "${env:GITHUB_TOKEN}"
             },
             "args": [

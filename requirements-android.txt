@@ -1,5 +1,5 @@
 maafw==6.1.0rc1
-loguru==0.7.3
-rapidfuzz==3.14.3
+loguru==0.8.0
+rapidfuzz==4.0.1
 toml==0.10.2
-tzdata==2025.2
+tzdata==2026.6

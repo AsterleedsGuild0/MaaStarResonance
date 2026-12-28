@@ -15,8 +15,8 @@ repos:
         args: [--fix, --fixable=I]
       - id: ruff-format
         types_or: [python, pyi]
-  - repo: https://github.com/shssoichiro/oxipng
-    rev: v9.1.2
+  - repo: https://github.com/oxipng/oxipng
+    rev: v10.2.1
     hooks:
       - id: oxipng
         types: [png]
@@ -32,11 +32,11 @@ repos:
         types_or: [yaml, json]
         pass_filenames: true
         additional_dependencies:
-          - prettier@3.3.3
+          - prettier@3.10.3
           - prettier-plugin-multiline-arrays@^4.1.11
         # 如出现 Windows file:// 路径问题，可暂时移除插件或添加 .prettierrc.json 手动指定 plugins
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: v0.13.0
+    rev: v0.25.0
     hooks:
       - id: markdownlint-cli2
         files: ^docs/.*|^README\.md$

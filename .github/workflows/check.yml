@@ -6,6 +6,8 @@ on:
       - "**"
     paths:
       - ".github/workflows/check.yml"
+      - "pyproject.toml"
+      - "uv.lock"
       - "assets/**"
       - "**.py"
       - "docs/**"
@@ -18,6 +20,8 @@ on:
       - "**"
     paths:
       - ".github/workflows/check.yml"
+      - "pyproject.toml"
+      - "uv.lock"
       - "assets/**"
       - "**.py"
       - "docs/**"
@@ -42,7 +46,18 @@ jobs:
           cache: npm
 
       - name: Setup uv
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Check locked Agent dependencies
+        run: |
+          uv sync --locked --no-install-project
+          for backend in cpp python; do
+            RAPIDFUZZ_IMPLEMENTATION="$backend" .venv/bin/python - <<'PY'
+          from agent.utils.fuzzy_utils import get_best_match_single
+          assert get_best_match_single("原地复活", ["就近复活", "原地复活"]) == "原地复活"
+          assert get_best_match_single("原地复活", ["跳过"]) is None
+          PY
+          done
 
       - name: Install Node dependencies
         run: npm ci

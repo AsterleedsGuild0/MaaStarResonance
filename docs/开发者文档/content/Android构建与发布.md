@@ -99,7 +99,7 @@ Release 附件上传完毕后，`install` 直接调用可复用的 `mirrorchyan.
 上传动作根据 tag 自动区分渠道：包含 `alpha` 为 alpha，包含 `beta` 或 `rc` 为 beta，其余为 stable。所有安装包同步成功后才同步该 tag 的更新说明；编辑非草稿 Release 时，更新说明工作流也使用被编辑 Release 的 tag。
 
 :::warning
-当前固定版本 MaaFwApp 的[官方接入文档](https://github.com/Aliothmoon/MaaFwApp/blob/1736e50deef562dc7bc0addf7c232a64897b55ac/INTEGRATION.md)明确写明暂不支持 Mirror酱。这里接入的是服务端 APK 分发，不是应用内自更新，也不是桌面资源包热更新。Android 资源随 APK 绑定，更新需要下载完整 APK 并覆盖安装。
+[MaaFwApp v0.4.2](https://github.com/Aliothmoon/MaaFwApp/blob/ef25bedca10785e446d8c2d891390f23d6019df6/INTEGRATION.md) 支持通过 Mirror酱检查和下载新版 APK。本项目的 Android 配方未配置 Mirror酱更新源，生成载荷时也会移除桌面 PI 中的 Mirror酱字段。这里接入的是服务端 APK 分发，不是应用内自更新。Android 资源随 APK 绑定，更新需要下载完整 APK 并覆盖安装。
 :::
 
 同步失败时已有 GitHub Release 不会回滚。可在 Actions 页面单独重跑失败任务，或手动运行 `mirrorchyan` 并填写已有 Release 的精确 `tag`；随后手动运行 `mirrorchyan_release_note`，填写同一个 tag。不要为重试创建新 tag，也不要用缺少 APK 的旧 Release 验证上传。
