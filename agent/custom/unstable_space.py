@@ -7,7 +7,7 @@ from maa.custom_action import CustomAction
 
 from agent.attach.battle_attach import get_unstable_space_type, get_use_auto_attack
 from agent.attach.common_attach import get_area_change_timeout
-from agent.custom.general.battle_frame import BattleError, battle_frames
+from agent.custom.general.battle_frame import BattleError, CutsceneSkipper, battle_frames
 from agent.custom.general.combat import CombatController
 from agent.logger import logger
 from agent.utils.param_utils import CustomActionParam, CustomActionParamError
@@ -27,6 +27,7 @@ def _assist_member(context: Context, limit: int, auto_attack: bool) -> bool:
     phase = _Phase.WAITING
     deadline = 0.0
     combat: CombatController | None = None
+    cutscene = CutsceneSkipper()
     confirm_visible = False
     main_since = None
     logger.info(f"不稳定空间：等待队长发起挑战，目标次数：{limit or '无限'}")
@@ -57,6 +58,10 @@ def _assist_member(context: Context, limit: int, auto_attack: bool) -> bool:
                 confirm_visible = True
                 deadline = time.monotonic() + switch_timeout
                 main_since = None
+            continue
+
+        if phase in (_Phase.LOADING, _Phase.FIGHTING) and cutscene.skip(frame, now):
+            main_since = None
             continue
 
         in_instance = frame.in_instance()

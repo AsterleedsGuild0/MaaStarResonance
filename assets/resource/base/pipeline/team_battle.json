@@ -40,6 +40,19 @@
         },
         "action": "Click"
     },
+    "组队副本跳过动画": {
+        // 补齐绿幕图标后启用
+        "enabled": false,
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["general/过场动画跳过.png"],
+                "green_mask": true,
+                "roi": [1040, 0, 240, 120]
+            }
+        },
+        "action": "Click"
+    },
     "组队副本下一步文字": {
         "recognition": {
             "type": "OCR",
@@ -65,13 +78,13 @@
             "type": "OCR",
             "param": {
                 "expected": ["原地复活"],
-                "roi": [950, 664, 128, 29]
+                "roi": [910, 622, 250, 80]
             }
         },
         "action": {
             "type": "Click",
             "param": {
-                "target": [993, 610, 47, 41]
+                "target_offset": [0, -40, 0, 0]
             }
         }
     },
@@ -80,7 +93,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["协会狩猎/复活图标加载中字样图标.png"],
-                "roi": [911, 542, 24, 20]
+                "roi": [890, 495, 160, 80]
             }
         }
     },
@@ -89,7 +102,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["协会狩猎/原地复活按钮.png"],
-                "roi": [967, 613, 45, 38]
+                "roi": [930, 555, 220, 110]
             }
         }
     },
@@ -97,17 +110,13 @@
         "recognition": {
             "type": "ColorMatch",
             "param": {
-                "roi": [987, 638, 6, 4],
+                // Agent 将 ROI 限定为本帧匹配到的图标框
+                "roi": [967, 613, 45, 38],
                 "lower": [145, 83, 28],
                 "upper": [155, 93, 35],
-                "count": 4
+                "count": 30
             }
         },
-        "action": {
-            "type": "Click",
-            "param": {
-                "target": [993, 610, 47, 41]
-            }
-        }
+        "action": "Click"
     }
 }

@@ -6,7 +6,7 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from agent.attach.common_attach import get_area_change_timeout
-from agent.custom.general.battle_frame import BattleError, BattleFrame, battle_frames, run_battle_task
+from agent.custom.general.battle_frame import BattleError, BattleFrame, CutsceneSkipper, battle_frames, run_battle_task
 from agent.custom.general.combat import CombatController
 from agent.custom.general.power_saving_mode import exit_power_saving_mode
 from agent.logger import logger
@@ -31,6 +31,7 @@ class _TeamBattle:
     def __init__(self, context: Context, first_wait: int, rotate_interval: int):
         self.switch_timeout = get_area_change_timeout(context)
         self.rotate_interval = rotate_interval
+        self.cutscene = CutsceneSkipper()
         self.enter(_Phase.IDLE, first_wait)
 
     def enter(self, phase: _Phase, timeout: int) -> None:
@@ -116,6 +117,8 @@ class _TeamBattle:
         now = time.monotonic()
         if self.phase in (_Phase.IDLE, _Phase.JOINED, _Phase.LEAVING):
             self.lobby(frame, now)
+        elif self.phase in (_Phase.LOADING, _Phase.FIGHTING) and self.cutscene.skip(frame, now):
+            self.main_since = None
         elif not self.settlement(frame):
             if self.phase == _Phase.LOADING:
                 self.loading(frame, now)
