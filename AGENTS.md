@@ -4,7 +4,7 @@
 
 MaaStarResonance uses MaaFramework for image-based automation in 星痕共鸣. The Windows desktop client uses MFAAvalonia with MuMu over ADB. Android packages use MaaFwApp. Docusaurus and React are for the documentation site only.
 
-Communicate in Simplified Chinese.
+Communicate in Simplified Chinese. Keep this guide in English. Preserve Chinese game labels, node names and file paths exactly as used in the repository.
 
 ## Reference Sources
 
@@ -19,92 +19,91 @@ Communicate in Simplified Chinese.
 
 ```mermaid
 flowchart LR
-    PI["assets/interface.json"] --> Client["MFAAvalonia / 调试客户端"]
-    Client --> FW["MaaFW: Pipeline + 图片 + OCR"]
+    PI["assets/interface.json"] --> Client["MFAAvalonia / debug client"]
+    Client --> FW["MaaFW: Pipeline, templates, OCR"]
     FW --> Device["ADB / MuMu"]
     Client --> Agent["agent/main.py / AgentServer"]
-    FW <-->|Custom 回调| Agent
+    FW <-->|Custom callbacks| Agent
 ```
 
-- `assets/interface.json` 声明控制器、任务 `entry`、选项和 Agent 启动方式，加载 `assets/resource/base/`。
-  Pipeline 可独立运行；Python 是可选扩展，`attach` 是参数读取约定，不是必经执行层。
-- `agent/main.py` 经 `agent/module_loader.py` 导入模块，触发自定义动作/识别器装饰器注册，再加载插件并启动 IPC。新子包需要 `__init__.py`；加载器跳过下划线开头的模块。
-- `agent/plugin_loader.py` 与 `agent/plugin_registry.py` 管理侧载插件；插件及其依赖共享当前进程和解释器，不是沙箱，不自动加载不可信插件。
+- `assets/interface.json` declares controllers, task entries, options and Agent startup. It loads `assets/resource/base/`.
+- Use Pipeline for recognition parameters, templates, OCR, colors, ROIs, basic actions and straightforward transitions. It can run without Python. `next` selects the first candidate whose own recognition matches; use `on_error` for errors.
+- Use the Python Agent when a task needs complex state, coordinated retries, cooldowns, timeouts or shared orchestration. Keep recognition defaults in Pipeline; use `pipeline_override` for runtime adjustments rather than duplicating configuration in Python.
+- `agent/main.py` imports modules via `agent/module_loader.py` to register decorated actions and recognizers, then loads plugins and starts IPC. New subpackages need `__init__.py`; the loader skips underscore-prefixed modules.
+- `agent/plugin_loader.py` and `agent/plugin_registry.py` manage sideloaded plugins. They share the Agent process and interpreter with their dependencies. There is no sandbox; never auto-load untrusted plugins.
 
 ## Key Directories
 
-| 路径 | 修改边界 |
+| Path | Scope |
 | --- | --- |
-| `agent/custom/` | 自定义动作、识别器及复用的游戏流程；优先复用 `general/` 中的公共动作。 |
-| `agent/attach/`、`agent/utils/`、`agent/constant/` | 分别承载节点参数读取、通用工具、静态业务数据；部分常量在导入时读取相邻 JSON。 |
-| `assets/resource/base/` | `pipeline/` 是流程源文件，`image/` 是识别模板，`model/ocr/` 是模型；不要改打包副本代替源文件。 |
-| `docs/`、`src/`、`static/` | 中文文档、文档站 React 页面/CSS、站点静态资源；Python 核心不在 `src/`。 |
-| `scripts/`、`.github/workflows/` | 环境初始化、资源检查、打包与 CI。脚本可能下载、覆盖或清理文件，不是通用的只读检查入口。 |
+| `agent/custom/` | Custom actions, recognizers and workflows. Look for reusable operations in `general/` before adding task-specific code. |
+| `agent/attach/`, `agent/utils/`, `agent/constant/` | Parameter readers, utilities and static game data. Some constants read adjacent JSON at import time. |
+| `assets/resource/base/` | Edit `pipeline/`, `image/` and `model/ocr/` at the source, not in packaged copies. |
+| `docs/`, `src/`, `static/` | Chinese documentation, React pages/CSS and site assets. Python logic does not live in `src/`. |
+| `scripts/`, `.github/workflows/` | Setup, checks, packaging and CI. Scripts may download, overwrite or clean files; inspect side effects first. |
 
-`deps/`、`MFA/` 是外部 SDK/UI，`install/` 是装配目录，根 `resource/` 保存 wheels、嵌入式 Python 等打包依赖。
-`releases/` 是本地产物和缓存，非构建任务不扫描；`stash/` 是临时资料，除非明确指定，不读取。
+`deps/` and `MFA/` contain external SDK/UI components. `install/` is an assembly directory. Root `resource/` holds packaging dependencies such as wheels and embedded Python. Do not scan `releases/` outside build tasks or read `stash/` unless explicitly requested.
 
 ## Development Commands
 
-从仓库根目录执行；SDK、子模块和 OCR 准备见[快速开始](docs/开发者文档/content/快速开始.md)。
+Run from the repository root. See [Quick start](docs/开发者文档/content/快速开始.md) for SDK, submodule and OCR setup.
 
-| 命令 | 用途与限制 |
+| Command | Purpose and limits |
 | --- | --- |
-| `uv sync` | 按项目依赖与锁文件创建或同步 `.venv`。 |
-| `git submodule update --init --recursive` | 获取 OCR 等共享资源。 |
-| `uv run python scripts/init_develop_environment.py` | 检查 SDK/子模块，首次复制中文 OCR 模型；不会刷新已存在的模型目录。 |
-| `uv run python scripts/check_resource.py assets/resource/base` | 资源加载检查；不是单元测试或游戏流程测试。 |
+| `uv sync --locked` | Sync `.venv` without rewriting the lockfile. |
+| `git submodule update --init --recursive` | Fetch shared resources including OCR. |
+| `uv run python scripts/init_develop_environment.py` | Check SDK/submodules and copy Chinese OCR models on first setup. Does not refresh an existing model directory. |
+| `uv run --locked python scripts/check_resource.py assets/resource/base` | Check resource loading only, not recognition, registration or task execution. |
 | `uv tool install prek` | Install the Git hook runner outside `.venv`. Keep it out of `[project].dependencies`, which feeds Windows wheel downloads. |
-| `prek install` | Install the hooks from `.pre-commit-config.yaml` for this checkout, including when migrating from pre-commit. |
-| `prek run --files <paths>` | Check changed files. Python, Markdown and PNG hooks may rewrite them. Reserve `prek run --all-files` for intentional repository-wide checks. |
-| `npm ci` | 按 `package-lock.json` 安装文档站依赖。 |
-| `npm start` | 启动文档开发服务器。 |
-| `npm run docs:check` | 执行 Docusaurus 构建并检查链接；与 `npm run build` 相同，会生成产物。 |
-| `npm run serve` | 预览已构建的文档站。 |
+| `prek install` | Install hooks from `.pre-commit-config.yaml` in this checkout, including when migrating from pre-commit. |
+| `prek run --files <paths>` | Check changed files. Python, Markdown and PNG hooks may rewrite them. Reserve `--all-files` for intentional repository-wide checks. |
+| `npm ci` | Install site dependencies from `package-lock.json`. |
+| `npm start` | Start the documentation development server. |
+| `npm run docs:check` | Build Docusaurus and check links. Same as `npm run build`; produces build artifacts. |
+| `npm run serve` | Preview the built site. |
 
-本地发行装配命令及清理副作用见[本地打包与 CI 边界](docs/开发者文档/content/开发随笔.md#本地打包与-ci-边界)。它不等同于 CI，也不是 MaaFramework 本身的 CMake 构建。
+See [local packaging and CI](docs/开发者文档/content/开发随笔.md#本地打包与-ci-边界) for assembly commands and cleanup side effects. Local packaging differs from CI and from building MaaFramework with CMake.
 
-运行游戏任务应让 MFAAvalonia 或 Maa Pipeline Support 加载 `assets/interface.json`，连接 MuMu 后选择任务。
-不要把直接运行 `agent/main.py` 当作独立应用或健康检查：它需要客户端提供 IPC 标识。
+For game tasks, have MFAAvalonia or Maa Pipeline Support load `assets/interface.json`, connect to MuMu and select the task. Do not run `agent/main.py` as a standalone app or health check: the client must provide an IPC identifier.
 
 ## Code Conventions & Common Patterns
 
-- **Pipeline**：`assets/**/*.json` 按 JSONC 编辑；沿用目标文件的协议结构。`next` 按候选自身的识别结果选择首个命中项，错误分支使用 `on_error`；详细规则见下方专题。
-- **命名与引用**：Python 使用 `snake_case` 函数/变量、`PascalCase` 类。节点名、注册名、`entry`、override 和 Python 节点字符串是跨文件契约，改名须同步全部引用。
-- **参数与依赖**：通过 `Context` / `RunArg` 获取运行上下文，复用 `CustomActionParam` 和 `agent/attach/`。
-  装饰器提供 Attach 函数的行为，只有 docstring 或 `...` 的函数体不是待实现桩；不另建配置副本或 DI 容器。
-- **执行与状态**：沿用同步回调和 `post_*().wait()`；长循环检查 `context.tasker.stopping`，每次 `run` 重置任务状态。使用 `agent.logger.logger`，按回调契约返回失败，不能只记日志后伪报成功。
-- **Python**: Use four spaces, type hints and absolute imports. Ruff reads `pyproject.toml` (Python 3.11, 120 columns); Pylance handles type checking. Run `prek run --files <changed Python paths>` to lint, sort imports and format. Review unused imports for registration side effects before removing them.
-- **Formatting**: Follow `.prettierrc` for JSON, YAML and array wrapping. Avoid repository-wide reformatting.
-- **文档**：沿用页面的 front matter、中文正文、带语言的代码块和相对链接。移动页面时同步侧栏、入口和首页引用。
+- **Contracts:** Edit `assets/**/*.json` as JSONC and preserve the surrounding protocol structure. Trace node names, task entries, options, overrides, registration names and Python string references across files. Update all callers together when renaming.
+- **Parameters:** Use `Context` and `RunArg`. Reuse `CustomActionParam` for action-local parameters and decorated `agent/attach/` readers for shared settings. `attach` is optional. Decorators implement readers whose bodies contain only a docstring or `...`; these are not stubs. Keep a single source of truth; do not introduce a separate configuration layer or DI container.
+- **Frames:** Reuse one screenshot for related checks of the same state. After a click, wait or transition, capture again before making a new decision. For revocable prompts, recheck after the required delay and use the fresh match for the click. Never act on a stale box.
+- **Execution:** Follow synchronous callbacks and `post_*().wait()`. Keep mutable state per task and reset it on each `run`. Use `time.monotonic()` for elapsed time. Check `context.tasker.stopping` in long loops, after waits and before new input. Release held inputs on exit. Log via `agent.logger.logger` and report failure according to the callback contract, not just in logs.
+- **Python:** Use four spaces, type hints, absolute imports, `snake_case` functions/variables and `PascalCase` classes. Ruff reads `pyproject.toml` (Python 3.11, 120 columns); Pylance handles type checking. Run `prek run --files <changed Python paths>` to lint, sort imports and format. Review unused imports for registration side effects before removing them.
+- **Formatting:** Follow `.prettierrc` for JSON, YAML and array wrapping. Avoid repository-wide reformatting.
+- **Site content:** Preserve front matter, Chinese prose, language-tagged code blocks and relative links. Update sidebars, entry pages and homepage references when moving pages.
 
-## Important Files
+## Task References
 
-按任务阅读专题，不将长教程复制回本文件：
+Read the applicable local skill before working, even if the client does not auto-discover it. For feature work involving image validation, use the development skill first and the Maa Crop skill for recognition checks. For image-only tasks, go straight to Maa Crop. Keep both skills in this repository only.
 
-| 任务 | 参考 |
+| Task | Reference |
 | --- | --- |
-| 新增功能、选择参数传递方式 | [添加功能](docs/knowledge/add-feature.md) |
-| 修改节点、选项或 Python 扩展 | [修改功能](docs/knowledge/modify-feature.md) |
-| 查阅节点、`next` / `on_error` / `[JumpBack]` | [Pipeline 参考](docs/knowledge/pipeline-reference.md) |
-| 选择检查方式、调试和运行验收 | [测试与验收](docs/knowledge/test-feature.md) |
-| 更新项目版本、同步依赖、打 tag 与正式发布 | [版本更新与发布](docs/knowledge/release-version.md) |
-| 环境、站点维护和文档规范 | [开发者文档入口](docs/开发者文档/开发者文档入口.md) |
+| Implement, modify, migrate or review Pipeline and Python Agent features, task entries and options | [Feature development skill](.agents/skills/maa-feature-development/SKILL.md) |
+| VS Code screenshots, history, ROI, color sampling, OCR, green masks and recognition tests | [Maa Crop skill](.agents/skills/maa-crop-replay/SKILL.md) |
+| Add a feature or select a parameter channel | [Adding features](docs/knowledge/add-feature.md) |
+| Change nodes, options or Python extensions | [Modifying features](docs/knowledge/modify-feature.md) |
+| Look up nodes, `next`, `on_error` or `[JumpBack]` | [Pipeline reference](docs/knowledge/pipeline-reference.md) |
+| Choose checks, debug or validate runtime behavior | [Testing and acceptance](docs/knowledge/test-feature.md) |
+| Bump versions, sync dependencies, tag or publish | [Releases](docs/knowledge/release-version.md) |
+| Maintain the environment, site or documentation | [Developer guide](docs/开发者文档/开发者文档入口.md) |
 
-依赖和命令以 `pyproject.toml`、`uv.lock`、`package.json` 为准；
-编辑器/schema 配置见 `.vscode/settings.json`，调试入口见 `.vscode/launch.json`。
-实际 CI 以 `.github/workflows/check.yml`、`.github/workflows/install.yml` 为准；
-文档导航由 `sidebars.js` 和 `docusaurus.config.js` 配置。
+Use `pyproject.toml`, `uv.lock` and `package.json` for dependencies and commands. Editor/schema settings and launch profiles live in `.vscode/settings.json` and `.vscode/launch.json`. Check `.github/workflows/check.yml` and `.github/workflows/install.yml` for actual CI behavior. Site navigation is defined in `sidebars.js` and `docusaurus.config.js`.
 
-## Runtime/Tooling Preferences
+## Runtime & Tooling
 
-- Python 使用 **uv**：最低 `3.11`，`.python-version` 选择 **3.13**；MaaFW 版本以 `pyproject.toml`、`uv.lock` 和 Android 固定配置为准。优先 `uv run`，不要依赖系统 Python 的包。
-- 开发 PI 指向 `.venv/Scripts/python.exe`；跨平台构建矩阵不代表入口已跨平台适配。CI 打包 Windows x64/ARM64 与 Android arm64/x64，桌面 UI 构建需要 .NET 10；Android 工具链以 `android/build-config.json` 和工作流为准。
-- 文档站使用 **Node.js >=20 + npm**，保留 `package-lock.json`，不新增第二套锁文件。
-- 不输出或提交 `scripts/config.toml` 的令牌，不把 `assets/config/` 的本机路径当成通用默认值。迁移脚本先 `--dry-run`；变更日志生成和打包脚本会写文件，不作只读检查。
+- Use **uv** and `uv run` rather than system packages. Python minimum: 3.11; `.python-version` selects 3.13. Check `pyproject.toml`, `uv.lock` and the Android build configuration for MaaFW pins.
+- The development PI uses `.venv/Scripts/python.exe`. A cross-platform build matrix does not make the entry point portable. CI packages Windows x64/ARM64 and Android arm64/x64. Desktop UI builds require .NET 10; see `android/build-config.json` and workflows for Android tooling.
+- Use **Node.js >=20 and npm** for the site. Keep `package-lock.json`; do not add a second lockfile.
+- Never print or commit tokens from `scripts/config.toml`. Do not treat machine-specific paths in `assets/config/` as defaults. Start migrations with `--dry-run`. Changelog generation and packaging write files; do not use them as read-only probes.
 
 ## Testing & QA
 
-- 已有 Android 打包单测：`uv run python -m unittest discover -s tests -p test_android_packaging.py -v`；没有 npm `test` 或覆盖率门禁，不虚构测试通过结果。
-- 资源加载不能替代 Python 注册验证或实际识别/点击。游戏流程变更需在 MuMu 中运行受影响入口，核验选项、完成、停止及异常路径；缺少场景时明确未验证范围。
-- 文档/导航变更执行 `npm run docs:check` 并预览受影响页面；根 `AGENTS.md` 不在现有 Markdown hook 覆盖范围。各检查的版本差异、覆盖范围和副作用统一见[测试与验收](docs/knowledge/test-feature.md)。
+- Match checks to the change. Report what was actually verified: static review, resource loading, plugin recognition, offline control flow or live execution. None implies the next. Verify Python registration separately from resource loading; see [testing and acceptance](docs/knowledge/test-feature.md) for runtime differences and side effects.
+- Prefer the existing Maa Crop session for image checks. Test target and similar non-target frames. For shared changes, identify every affected entry and report coverage per caller. Exercise state changes, cancellation, cooldowns and stop paths where applicable; a still image cannot verify timing.
+- Live acceptance requires authorization to operate the game. On MuMu, verify options, completion, stopping and failure paths with the affected entries. If authorization, device access or a scene is missing, state what remains unverified.
+- Android packaging tests: `uv run --locked python -m unittest discover -s tests -p test_android_packaging.py -v`. There is no npm `test` script or coverage gate.
+- For site content or navigation changes, run `npm run docs:check` and preview affected pages. For changes limited to `AGENTS.md` or `.agents/skills/`, check local links and skill metadata instead. These files are outside the site and the existing Markdown hook scope.
