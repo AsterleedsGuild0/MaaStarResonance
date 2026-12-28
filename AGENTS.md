@@ -91,7 +91,7 @@ Read the applicable local skill before working, even if the client does not auto
 | Bump versions, sync dependencies, tag or publish | [Releases](docs/knowledge/release-version.md) |
 | Maintain the environment, site or documentation | [Developer guide](docs/开发者文档/开发者文档入口.md) |
 
-Use `pyproject.toml`, `uv.lock` and `package.json` for dependencies and commands. Editor/schema settings and launch profiles live in `.vscode/settings.json` and `.vscode/launch.json`. Check `.github/workflows/check.yml` and `.github/workflows/install.yml` for actual CI behavior. Site navigation is defined in `sidebars.js` and `docusaurus.config.js`.
+Use `pyproject.toml`, `uv.lock` and `package.json` for dependencies and commands. Editor/schema settings and launch profiles live in `.vscode/settings.json` and `.vscode/launch.json`. Site navigation is defined in `sidebars.js` and `docusaurus.config.js`.
 
 ## Runtime & Tooling
 
@@ -101,6 +101,9 @@ Use `pyproject.toml`, `uv.lock` and `package.json` for dependencies and commands
 - Never print or commit tokens from `scripts/config.toml`. Do not treat machine-specific paths in `assets/config/` as defaults. Start migrations with `--dry-run`. Changelog generation and packaging write files; do not use them as read-only probes.
 
 ## Testing & QA
+
+- Under `.github/workflows/`, `check.yml` runs locked Python and resource checks on Ubuntu; `docs.yml` builds the site independently. Pushes and PRs use path filters. Dispatch `check.yml` to run both.
+- `install.yml` builds Windows x64 for relevant PRs and adds Android arm64 on `main` pushes. For full validation without publishing, use `gh workflow run install.yml --ref <branch> -f target=all`. Only a `v*` tag push publishes, after both checks and all four builds succeed. See [build targets](docs/开发者文档/content/Android构建与发布.md#构建入口与发布边界).
 
 - Match checks to the change. Report what was actually verified: static review, resource loading, plugin recognition, offline control flow or live execution. None implies the next. Verify Python registration separately from resource loading; see [testing and acceptance](docs/knowledge/test-feature.md) for runtime differences and side effects.
 - Prefer the existing Maa Crop session for image checks. Test target and similar non-target frames. For shared changes, identify every affected entry and report coverage per caller. Exercise state changes, cancellation, cooldowns and stop paths where applicable; a still image cannot verify timing.

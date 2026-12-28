@@ -24,16 +24,19 @@ Android 使用 MaaFwApp，在 `1280x720 / 240 dpi` 虚拟屏运行，要求 Andr
 
 入口是 `.github/workflows/install.yml`，Android 实现位于可复用的 `android.yml`，不再单独运行原来的 **Android development APK**。
 
-| 触发方式 | Android 构建 | Release 与 Mirror酱 |
-| --- | --- | --- |
-| 命中构建路径的普通分支推送 | 构建 arm64/x64 签名 APK | 不执行 |
-| 在分支上手动运行 `install` | 构建 arm64/x64 签名 APK | 不执行 |
-| Pull Request | 不使用签名 secrets，跳过 APK 构建 | 不执行 |
-| 推送 `v*` tag | 构建 arm64/x64 签名 APK | 全部平台成功后发布，再同步 Mirror酱 |
+| 触发方式 | Windows | Android | 发布 |
+| --- | --- | --- | --- |
+| 开发分支推送 | 不自动打包 | 不自动打包 | 否 |
+| 命中构建路径的 PR | x64 | 不使用签名凭据，不构建 APK | 否 |
+| 命中构建路径的 `main` 推送 | x64 | arm64 | 否 |
+| 手动运行 `install` | 按 `target` 选择 | 按 `target` 选择 | 否 |
+| 推送 `v*` 标签 | x64 和 ARM64 | arm64 和 x64 | 检查和构建通过后发布 |
 
-构建路径包括工作流、`android/`、`assets/`、Python 文件、Android 依赖、项目 Python 配置、图标和许可文件。只修改文档不会触发 `install`，可手动运行验证。手动运行即使选中 tag 也不会创建 Release；正式发布必须通过 tag 的 push 事件。
+构建路径包括打包工作流、`android/`、`assets/`、`agent/`、Python 打包脚本和依赖文件、应用图标及许可文件。只修改文档不会触发 `install`。同一分支或 PR 的新自动构建会取消旧构建。手动运行即使选中标签也不会发布。
 
-Windows x64/ARM64、Android arm64/x64 与更新说明生成必须全部成功，`release` 才会执行。APK 构建失败不会发布只有桌面包的残缺版本。普通分支运行中，`release`、`mirrorchyan` 和 `mirrorchyan-release-note` 应显示 skipped。
+手动选择 `all`（默认）会运行资源和文档检查及全部四个平台构建。只要某个平台时，选择 `windows`（双架构）、`windows-x64`、`android`（双架构）、`android-arm64` 或 `android-x64`。涉及 Android 时，打包单测只执行一次，每个 ABI 仍单独验证签名、运行库并生成校验文件。
+
+标签推送不受手动选项限制。资源、文档检查和四平台构建必须全部成功，才会生成更新说明、创建 Release 和同步 Mirror酱。非发版构建跳过这些步骤。
 
 ## 版本、签名与固定依赖
 
@@ -115,10 +118,10 @@ npm run docs:check
 
 工作流修改还应使用 `actionlint` 检查 YAML、表达式、可复用工作流输入及权限。
 
-推送普通分支，或在该分支手动触发：
+将改动推送到开发分支后，在该分支手动触发全平台验证：
 
 ```bash
-gh workflow run install.yml --ref <分支名>
+gh workflow run install.yml --ref <分支名> -f target=all
 ```
 
 记录本次提交对应的 run URL，确认两个 Android ABI 与 Windows 构建通过，并下载工件核对文件名、摘要和签名检查步骤结果。确认发布及 Mirror酱任务 skipped，不能以实际上传作为“不发版验证”。CI 构建通过不等于真机运行通过。

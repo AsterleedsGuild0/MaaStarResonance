@@ -4,36 +4,33 @@ on:
   push:
     tags:
       - "v*"
-    branches:
-      - "**"
-    paths:
+    branches: [main]
+    paths: &build_paths
       - ".github/workflows/install.yml"
       - ".github/workflows/android.yml"
-      - ".github/workflows/mirrorchyan*.yml"
       - "android/**"
       - "requirements-android.txt"
       - "pyproject.toml"
+      - "uv.lock"
       - "static/img/logo_transparent.png"
       - "LICENSE"
       - "CONTACT"
       - "assets/**"
-      - "**.py"
+      - "agent/**"
+      - "scripts/**.py"
   pull_request:
-    branches:
-      - "**"
-    paths:
-      - ".github/workflows/install.yml"
-      - ".github/workflows/android.yml"
-      - ".github/workflows/mirrorchyan*.yml"
-      - "android/**"
-      - "requirements-android.txt"
-      - "pyproject.toml"
-      - "static/img/logo_transparent.png"
-      - "LICENSE"
-      - "CONTACT"
-      - "assets/**"
-      - "**.py"
+    paths: *build_paths
   workflow_dispatch:
+    inputs:
+      target:
+        description: 构建目标（不发布）
+        type: choice
+        default: all
+        options: [all, windows, windows-x64, android, android-arm64, android-x64]
+
+concurrency:
+  group: install-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
@@ -41,6 +38,7 @@ permissions:
 env:
   MAA_FRAMEWORK_VERSION: "v6.1.0-rc.1"
   MFAA_VERSION: "v2.17.0"
+  EMBED_PYTHON: "3.13.7"
 
 jobs:
   meta:
@@ -50,6 +48,8 @@ jobs:
         with:
           fetch-depth: 0
       - id: set_tag
+        env:
+          TARGET: ${{ inputs.target || 'all' }}
         run: |
           # 只有推送 v* tag 才发版；分支推送、PR 和手动执行均只构建。
           is_release=${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
@@ -65,6 +65,29 @@ jobs:
             is_prerelease=true
           fi
 
+          if [[ "$is_release" == true ]]; then
+            TARGET=all
+          elif [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            TARGET=windows-x64
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            TARGET=main
+          fi
+
+          case "$TARGET" in
+            all|windows) win='["x86_64","aarch64"]' ;;
+            main|windows-x64) win='["x86_64"]' ;;
+            android|android-arm64|android-x64) win='[]' ;;
+            *) echo "::error::Unknown target"; exit 1 ;;
+          esac
+          case "$TARGET" in
+            all|android) android='["arm64-v8a","x86_64"]' ;;
+            main|android-arm64) android='["arm64-v8a"]' ;;
+            android-x64) android='["x86_64"]' ;;
+            *) android='[]' ;;
+          esac
+          echo "windows=$win" >> "$GITHUB_OUTPUT"
+          echo "android=$android" >> "$GITHUB_OUTPUT"
+
           # 预留开发包旧计数区间，此后始终由 install 工作流统一递增。
           echo "version_code=$((100000000 + GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_OUTPUT"
 
@@ -76,13 +99,20 @@ jobs:
       is_release: ${{ steps.set_tag.outputs.is_release }}
       is_prerelease: ${{ steps.set_tag.outputs.is_prerelease }}
       version_code: ${{ steps.set_tag.outputs.version_code }}
+      windows: ${{ steps.set_tag.outputs.windows }}
+      android: ${{ steps.set_tag.outputs.android }}
+
+  checks:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || !inputs.target))
+    uses: ./.github/workflows/check.yml
 
   android:
-    if: ${{ github.event_name != 'pull_request' }}
+    if: github.event_name != 'pull_request' && needs.meta.outputs.android != '[]'
     needs: [meta]
     uses: ./.github/workflows/android.yml
     with:
       version: ${{ needs.meta.outputs.tag }}
+      abis: ${{ needs.meta.outputs.android }}
       version-code: ${{ needs.meta.outputs.version_code }}
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -90,50 +120,35 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
-  prepare-wheels:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-
-      - uses: actions/checkout@v7
-
-      - name: Download wheels
-        working-directory: ${{ github.workspace }}
-        shell: pwsh
-        run: |
-          python scripts/download_wheels.py `
-            --platform win_amd64 `
-            --python-version 3.13 `
-            --abi cp313 `
-            --dest resource/wheels/win-x64
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: wheels-win-x64
-          path: resource/wheels/win-x64
-
-
   install:
-    needs: [meta, prepare-wheels]
+    if: needs.meta.outputs.windows != '[]'
+    needs: meta
     strategy:
-      # 矩阵分平台构建
       matrix:
-        include:
-          - os: windows-latest
-            platform: win
-            arch: x86_64
-          - os: windows-latest
-            platform: win
-            arch: aarch64
+        platform: [win]
+        arch: ${{ fromJSON(needs.meta.outputs.windows) }}
       fail-fast: false
-    runs-on: ${{ matrix.os }}
-
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Cache x64 wheels
+        if: matrix.arch == 'x86_64'
+        id: wheels
+        uses: actions/cache@v6
+        with:
+          path: resource/wheels/win-x64
+          key: wheels-win-x64-cp313-${{ hashFiles('pyproject.toml', 'uv.lock', 'scripts/download_wheels.py') }}
+
+      - name: Download x64 wheels
+        if: matrix.arch == 'x86_64' && steps.wheels.outputs.cache-hit != 'true'
+        run: python scripts/download_wheels.py --platform win_amd64 --python-version 3.13 --abi cp313 --dest resource/wheels/win-x64
 
       # 下载 MaaFramework Release
       - name: Download MaaFramework
@@ -180,8 +195,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-win-${{ matrix.arch }}-${{ env.MFAA_VERSION }}-${{ env.MAA_FRAMEWORK_VERSION }}-${{ hashFiles('MFA-src/**/*.csproj', 'MFA-src/**/*.props') }}
+          restore-keys: nuget-win-${{ matrix.arch }}-
+
       # 编译修改过的 MFAAvalonia
-      - name: Build MFAAvaloni
+      - name: Build MFAAvalonia
         shell: pwsh
         run: |
           cd MFA-src
@@ -198,53 +220,18 @@ jobs:
           path: |
             resource/embeddable_python_zip
             resource/get-pip.py
-          key: resource-cache-${{ matrix.platform }}-${{ matrix.arch }}-v0.3.0
+          key: embed-win-${{ matrix.arch }}-${{ env.EMBED_PYTHON }}
 
-      # 下载不同系统的 embeddable python zip 包放在 ./resource/embeddable_python_zip 目录下
-      - name: Download embeddable Python
+      - name: Download embedded Python and get-pip
         if: steps.resource-cache-python-embeddable-zip-and-get-pip.outputs.cache-hit != 'true'
         shell: bash
-        # https://www.python.org/ftp/python/3.13.7/python-3.13.7-embed-amd64.zip
-        # https://www.python.org/ftp/python/3.13.7/python-3.13.7-embed-win32.zip
-        # https://www.python.org/ftp/python/3.13.7/python-3.13.7-embed-arm64.zip
+        env:
+          CPU: ${{ matrix.arch == 'x86_64' && 'amd64' || 'arm64' }}
         run: |
-          EMBEDDABLE_PYTHON_DIR="./resource/embeddable_python_zip"
-          mkdir -p "${EMBEDDABLE_PYTHON_DIR}"
-          if [[ "${{ matrix.platform }}" == "win" ]]; then
-            if [[ "${{ matrix.arch }}" == "x86_64" ]]; then
-              echo "Downloading embeddable Python for Windows x86_64..."
-              PYTHON_URL="https://www.python.org/ftp/python/3.13.7/python-3.13.7-embed-amd64.zip"
-            else
-              echo "Downloading embeddable Python for Windows ARM64..."
-              PYTHON_URL="https://www.python.org/ftp/python/3.13.7/python-3.13.7-embed-arm64.zip"
-            fi
-            echo "Downloading embeddable Python from ${PYTHON_URL}..."
-            curl -L -o "${EMBEDDABLE_PYTHON_DIR}/python-3.13.7-embed-${{ matrix.arch }}.zip" "${PYTHON_URL}"
-          else
-            echo "便携版Python目前仅支持Windows系统, 对于${{ matrix.platform }}系统将跳过下载步骤."
-          fi
-          
-      # 下载 get-pip.py 到 ./resource/get-pip.py
-      - name: Download get-pip.py
-        if: steps.resource-cache-python-embeddable-zip-and-get-pip.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          curl -L -o ./resource/get-pip.py https://bootstrap.pypa.io/get-pip.py
-
-      # 根据项目 pyproject.toml 下载离线的 Python Wheels 包到 ./resource/wheels 目录下
-      # - name: Download Windows Python Wheels
-      #   # if: steps.resource-cache.outputs.cache-hit != 'true'
-      #   shell: bash
-      #   run: |
-      #     python scripts/download_wheels.py  --platform win_amd64 --python-version 3.13 --abi cp313 --dest ./resource/wheels  --extra "colorama>=0.4.6"
-
-      - name: Download wheels artifact
-        if: matrix.platform == 'win' && matrix.arch == 'x86_64'
-        uses: actions/download-artifact@v8
-        with:
-          name: wheels-win-x64
-          path: resource/wheels/win-x64
-
+          mkdir -p resource/embeddable_python_zip
+          curl -fsSL --retry 3 -o "resource/embeddable_python_zip/python-$EMBED_PYTHON-embed-${{ matrix.arch }}.zip" \
+            "https://www.python.org/ftp/python/$EMBED_PYTHON/python-$EMBED_PYTHON-embed-$CPU.zip"
+          curl -fsSL --retry 3 -o resource/get-pip.py https://bootstrap.pypa.io/get-pip.py
 
       - name: Install
         shell: bash
@@ -278,8 +265,9 @@ jobs:
 
   changelog:
     name: Generate changelog
+    if: needs.meta.outputs.is_release == 'true'
     runs-on: ubuntu-latest
-    needs: [meta]
+    needs: [meta, checks, install, android]
     permissions:
       contents: write
     outputs:
@@ -313,7 +301,6 @@ jobs:
           echo "✅ Changelog 已生成"
 
       - name: Commit CHANGELOG
-        if: ${{ needs.meta.outputs.is_release == 'true' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -328,7 +315,7 @@ jobs:
 
   release:
     if: ${{ needs.meta.outputs.is_release == 'true' }}
-    needs: [meta, install, android, changelog]
+    needs: [meta, checks, install, android, changelog]
     runs-on: ubuntu-latest
     permissions:
       contents: write

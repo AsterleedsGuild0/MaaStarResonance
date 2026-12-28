@@ -1,0 +1,40 @@
+name: docs
+
+on:
+  push:
+    branches: ["**"]
+    paths: &docs_paths
+      - ".github/workflows/docs.yml"
+      - "docs/**"
+      - "blog/**"
+      - "i18n/**"
+      - "src/**"
+      - "static/**"
+      - "README.md"
+      - "sidebars.js"
+      - "docusaurus.config.js"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    paths: *docs_paths
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event_name }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  docs_check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run docs:check
