@@ -47,6 +47,13 @@ class BattleFrame:
             allow_ocr and self.match("组队副本确认文字", click=click)
         )
 
+    def confirm_if_still_visible(self, *, allow_ocr: bool) -> bool:
+        """队长可能临时取消，首次发现确认框后只点击新截图中仍存在的按钮。"""
+        time.sleep(0.5)
+        if self.context.tasker.stopping:
+            raise BattleError("任务已停止")
+        return capture_battle_frame(self.context).confirm(allow_ocr=allow_ocr)
+
     def click_leave(self) -> bool:
         return self.match("点击离开副本按钮", click=True) or self.match("组队副本离开文字", click=True)
 

@@ -56,10 +56,12 @@ class _TeamBattle:
         return now - self.main_since >= 2 or now >= self.deadline
 
     def lobby(self, frame: BattleFrame, now: float) -> None:
+        allow_ocr = self.phase != _Phase.IDLE
         if frame.match("同意申请与邀请入队", click=True):
             self.enter(_Phase.JOINED, _CONFIRM_TIMEOUT)
-        elif frame.confirm(allow_ocr=self.phase != _Phase.IDLE):
-            self.enter(_Phase.LOADING, self.switch_timeout)
+        elif frame.confirm(allow_ocr=allow_ocr, click=False):
+            if frame.confirm_if_still_visible(allow_ocr=allow_ocr):
+                self.enter(_Phase.LOADING, self.switch_timeout)
         elif self.phase == _Phase.LEAVING:
             if frame.match("图片识别是否在主页面"):
                 self.enter(_Phase.IDLE, _IDLE_TIMEOUT)
@@ -100,8 +102,9 @@ class _TeamBattle:
             self.confirm_visible = frame.confirm(allow_ocr=True, click=False)
             if self.confirm_visible:
                 return
-        elif frame.confirm(allow_ocr=True):
-            self.enter(_Phase.LOADING, self.switch_timeout)
+        elif frame.confirm(allow_ocr=True, click=False):
+            if frame.confirm_if_still_visible(allow_ocr=True):
+                self.enter(_Phase.LOADING, self.switch_timeout)
             return
         if frame.match("同意申请与邀请入队", click=True):
             self.enter(_Phase.JOINED, _CONFIRM_TIMEOUT)

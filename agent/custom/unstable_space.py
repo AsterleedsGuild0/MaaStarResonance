@@ -7,7 +7,7 @@ from maa.custom_action import CustomAction
 
 from agent.attach.battle_attach import get_unstable_space_type, get_use_auto_attack
 from agent.attach.common_attach import get_area_change_timeout
-from agent.custom.general.battle_frame import BattleError, battle_frames, capture_battle_frame
+from agent.custom.general.battle_frame import BattleError, battle_frames
 from agent.custom.general.combat import CombatController
 from agent.logger import logger
 from agent.utils.param_utils import CustomActionParam, CustomActionParamError
@@ -19,14 +19,6 @@ class _Phase(Enum):
     FIGHTING = "等待战斗结束"
     SETTLING = "等待离开按钮"
     LEAVING = "等待返回主界面或下一轮确认"
-
-
-def _confirm_if_still_visible(context: Context) -> bool:
-    """队长可能临时取消，首次发现确认框后只点击新截图中仍存在的按钮。"""
-    time.sleep(0.5)
-    if context.tasker.stopping:
-        raise BattleError("任务已停止")
-    return capture_battle_frame(context).confirm(allow_ocr=True)
 
 
 def _assist_member(context: Context, limit: int, auto_attack: bool) -> bool:
@@ -53,14 +45,14 @@ def _assist_member(context: Context, limit: int, auto_attack: bool) -> bool:
             logger.info(f"不稳定空间已完成 {completed} 次")
             if last_round:
                 return True
-            confirm_visible = next_round and _confirm_if_still_visible(context)
+            confirm_visible = next_round and frame.confirm_if_still_visible(allow_ocr=True)
             phase = _Phase.LOADING if confirm_visible else _Phase.WAITING
             deadline = time.monotonic() + switch_timeout
             main_since = None
             continue
 
         if phase == _Phase.WAITING and frame.confirm(allow_ocr=True, click=False):
-            if _confirm_if_still_visible(context):
+            if frame.confirm_if_still_visible(allow_ocr=True):
                 phase = _Phase.LOADING
                 confirm_visible = True
                 deadline = time.monotonic() + switch_timeout
@@ -89,7 +81,7 @@ def _assist_member(context: Context, limit: int, auto_attack: bool) -> bool:
             # 旧确认框消失后才允许再次点击；残留弹窗不能无限刷新超时。
             visible = frame.confirm(allow_ocr=True, click=False)
             if visible and not confirm_visible:
-                if not _confirm_if_still_visible(context):
+                if not frame.confirm_if_still_visible(allow_ocr=True):
                     continue
                 deadline = time.monotonic() + switch_timeout
             confirm_visible = visible
