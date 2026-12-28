@@ -1,5 +1,53 @@
 # 更新日志
 
+## 0.13.1 (2026-12-28)
+
+### ✨ 新功能
+
+- 启用协助组队战斗和不稳定空间的过场动画跳过功能 @azmiao
+- 适配 S5 不稳定空间队员模式并复用组队战斗逻辑 @azmiao
+- 将协助组队战斗迁移至 Python 并支持通用副本与自动旋转视角 @azmiao
+
+### 🐛 Bug修复
+
+- 按复活图标位置判断冷却并点击，兼容不同副本布局 @azmiao
+- 协助组队战斗延迟 0.5 秒复查进本确认按钮，避免队长取消后误点 @azmiao
+- 固定 pre-commit 使用的 Node.js 版本 @233Official
+- 不稳定空间队员延迟 0.5 秒复查进本确认按钮，避免队长取消后误点 @azmiao
+- 修复购买钓鱼配件界面ESC不生效问题 @azmiao
+- 修复钓鱼配置购买按钮位置 @azmiao
+- 修复部分图标位置变动问题 @azmiao
+
+### 🚀 性能优化
+
+- 优化组队副本下一步文字匹配范围 @azmiao
+- 优化钓鱼配件选择界面 @azmiao
+
+### 📚 文档
+
+- 更新英文仓库指南并新增功能开发与 Maa Crop 调试技能 @azmiao
+- 校正 MaaFramework 动作示例与开发验收指引 @233Official
+- 修正 Pipeline 错误恢复、模板阈值和 PI 级联示例 @233Official
+- 改用对应版本的 MaaFramework 官方仓库并清理旧指引 @233Official
+- 补充文档中发布后自动拉取BOT的提交说明 @azmiao
+
+### 🧹 日常维护
+
+- 用 Ruff 统一 Python 格式化、导入排序和静态检查 @233Official
+- 改用独立安装的 prek 管理 Git 钩子 @233Official
+- 更新联系方式指定文件 @azmiao
+- Update CHANGELOG @github-actions[bot]
+
+### 🧩 修改依赖
+
+- 升级桌面和 Android 客户端、Python 依赖及检查工具 @azmiao
+- 更新 MaaCommonAssets 至包含 PP-OCRv6 模型的提交 @azmiao
+- 更新 MaaFW 至 v6.1.0-rc.1，MFAA 至 v2.17.0-beta.1 @azmiao
+
+### 📌 发布
+
+- v0.13.1 @azmiao
+
 ## 0.13.0 (2026-11-27)
 
 ### ✨ 新功能
@@ -1196,11 +1244,11 @@
 
 ### 🔧 配置文件
 
-- 修改包体名称 @233Official
+- 修改包体名称 @233PC
 
 ## 0.0.1 (2025-09-08)
 
 ### 🧹 日常维护
 
-- 📝 更新开发随笔 @233Official
+- 📝 更新开发随笔 @233PC
 - Initial commit @233Official
