@@ -41,14 +41,13 @@
         "action": "Click"
     },
     "组队副本跳过动画": {
-        // 补齐绿幕图标后启用
-        "enabled": false,
         "recognition": {
             "type": "TemplateMatch",
             "param": {
                 "template": ["general/过场动画跳过.png"],
                 "green_mask": true,
-                "roi": [1040, 0, 240, 120]
+                "threshold": 0.85,
+                "roi": [1200, 10, 70, 52]
             }
         },
         "action": "Click"
