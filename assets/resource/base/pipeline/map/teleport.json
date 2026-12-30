@@ -56,6 +56,42 @@
             }
         }
     },
+    "高原旷地已选中": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["地图/高原旷地.png"],
+                "roi": [1188, 280, 92, 310]
+            }
+        }
+    },
+    "高原深域已选中": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["地图/高原深域.png"],
+                "roi": [1188, 280, 92, 310]
+            }
+        }
+    },
+    "地图标记入口": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["地图/地图标记入口.png"],
+                "roi": [145, 12, 68, 66]
+            }
+        }
+    },
+    "地图标记列表标题": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["地图/地图标记列表标题.png"],
+                "roi": [5, 8, 118, 58]
+            }
+        }
+    },
     "图片识别地点是否可以直接传送": {
         "recognition": {
             "type": "TemplateMatch",

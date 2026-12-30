@@ -35,7 +35,8 @@ class CocoonActionAction(CustomAction):
         # 获取需要刷的茧的名字
         cocoon_name = get_need_cocoon_name(context)
         # 传送到目的位置
-        teleport_or_navigate(context, None, cocoon_name, "导航", NAVIGATE_DATA)
+        if not teleport_or_navigate(context, None, cocoon_name, "导航", NAVIGATE_DATA):
+            return False
         # 点击按钮下马
         mount_vehicle(context, mount_type=0)
 
@@ -87,10 +88,12 @@ class CocoonActionAction(CustomAction):
                     context.tasker.controller.post_click(0, 0)  # TODO 进茧按钮坐标
                 else:
                     # 没有按钮，可能是位置发生偏移，尝试复位，战斗中不能导航，所以先传送
-                    teleport_or_navigate(context, None, cocoon_name, "传送", NAVIGATE_DATA)
+                    if not teleport_or_navigate(context, None, cocoon_name, "传送", NAVIGATE_DATA):
+                        return False
                     time.sleep(3)
                     # 再进行导航
-                    teleport_or_navigate(context, None, cocoon_name, "导航", NAVIGATE_DATA)
+                    if not teleport_or_navigate(context, None, cocoon_name, "导航", NAVIGATE_DATA):
+                        return False
                     # 确保到达茧的入口
                     need_next = ensure_cocoon_entry(context)
                     if not need_next:

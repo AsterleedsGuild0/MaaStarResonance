@@ -54,6 +54,93 @@ class NavigatePointAction(CustomAction):
         return teleport_or_navigate(context, dest_map, dest_navigate_point, "导航", NAVIGATE_DATA)
 
 
+def _select_floor(context: Context, floor: str) -> bool:
+    """用完整的双层选择器定位，已在目标楼层时不点击。"""
+    tasker = context.tasker
+    controller = tasker.controller
+    target = f"高原{floor}已选中"
+    img = controller.post_screencap().wait().get()
+    selected = context.run_recognition(target, img)
+    if selected is None or tasker.stopping:
+        return False
+    if selected.hit:
+        return True
+
+    other = "高原深域已选中" if floor == "旷地" else "高原旷地已选中"
+    current = context.run_recognition(other, img)
+    if not current or not current.hit or not current.box or tasker.stopping:
+        return False
+    box = current.box
+    y = box.y + (box.h // 4 if floor == "旷地" else box.h * 3 // 4)
+    if not controller.post_click(box.x + box.w // 2, y).wait().succeeded:
+        return False
+    time.sleep(2)
+    img = controller.post_screencap().wait().get()
+    selected = context.run_recognition(target, img)
+    return bool(selected and selected.hit and not tasker.stopping)
+
+
+def _select_marker(context: Context, dest_map: str, marker: str) -> bool:
+    """从地图标记列表选中赛季地点，不能在已失效的地图坐标上试点。"""
+    tasker = context.tasker
+    controller = tasker.controller
+    img = controller.post_screencap().wait().get()
+    location = context.run_recognition(
+        "通用文字识别",
+        img,
+        pipeline_override={"通用文字识别": {"expected": dest_map, "roi": [74, 637, 237, 54]}},
+    )
+    if not location or not location.hit:
+        return False
+    # 列表是半透明的，展开后底下的地图名和入口仍可能同时命中。
+    panel = context.run_recognition("地图标记列表标题", img)
+    if not panel or panel.hit:
+        return False
+    entry = context.run_recognition("地图标记入口", img)
+    if not entry or not entry.hit or not entry.box or tasker.stopping:
+        return False
+    box = entry.box
+    if not controller.post_click(box.x + box.w // 2, box.y + box.h // 2).wait().succeeded:
+        return False
+
+    # “全部”每屏约九行，保留上下页重叠，避免漏掉截断的行。
+    previous = None
+    max_pages = 6
+    for page in range(max_pages):
+        time.sleep(1)
+        if tasker.stopping:
+            return False
+        img = controller.post_screencap().wait().get()
+        panel = context.run_recognition("地图标记列表标题", img)
+        if not panel or not panel.hit:
+            return False
+        names = img[80:675:3, 238:405:3]
+        if previous is not None and numpy.array_equal(previous, names):
+            break
+        result = context.run_recognition(
+            "通用文字识别",
+            img,
+            pipeline_override={"通用文字识别": {"expected": marker, "roi": [235, 78, 174, 600]}},
+        )
+        if result is None or tasker.stopping:
+            return False
+        if result.hit and result.box:
+            # 只点名称列，避开右边的收藏星号。
+            box = result.box
+            if not controller.post_click(box.x + box.w // 2, box.y + box.h // 2).wait().succeeded:
+                return False
+            time.sleep(1)
+            return not tasker.stopping
+        if page + 1 < max_pages:
+            previous = names
+            if not controller.post_swipe(320, 610, 320, 180, 1000).wait().succeeded:
+                return False
+
+    if not tasker.stopping:
+        controller.post_click_key(ANDROID_KEY_EVENT_DATA["KEYCODE_M"]).wait()
+    return False
+
+
 def teleport_or_navigate(
     context: Context, dest_map: str | None, dest_point: str, type_str: str, point_data: dict
 ) -> bool:
@@ -80,7 +167,7 @@ def teleport_or_navigate(
             if dest_point in locations:
                 dest_map = map_name
                 break
-    if dest_map not in point_data:
+    if dest_map is None or dest_map not in point_data:
         logger.error(f"暂不支持的地图：{dest_map}，可能是命名不同或暂未支持")
         return False
     if dest_point not in point_data[dest_map]:
@@ -94,26 +181,43 @@ def teleport_or_navigate(
         return False
 
     # 1. 切换地图
-    need_next = switch_map(context, dest_map)  # type: ignore
-    if not need_next:
+    if context.tasker.stopping or not switch_map(context, dest_map):
         return False
     time.sleep(2)
 
-    # 2. 在目标地点坐标点击
+    # 2. 先选择楼层；赛季地点仅从列表选择，其他地点仍使用地图坐标。
     xy = point_data[dest_map][dest_point]
-    floor_xy = xy.get("floor", {})
-    # 有楼层坐标 | 说明可能有上下几层的，需要先切换楼层
-    if floor_xy:
-        context.tasker.controller.post_click(floor_xy["x"], floor_xy["y"]).wait()
+    if "floor" in xy and not _select_floor(context, xy["floor"]):
+        logger.error(f"未能确认 {dest_map} 的{xy['floor']}楼层，停止选点")
+        return False
+    if context.tasker.stopping:
+        return False
+    if "marker" in xy:
+        if not _select_marker(context, dest_map, xy["marker"]):
+            logger.error(f"无法在地图标记中确认 {dest_map} 的 {dest_point}，请检查当前赛季是否开放该地点")
+            return False
+    else:
+        context.tasker.controller.post_click(xy["x"], xy["y"]).wait()
         time.sleep(2)
-    # 点击地点坐标
-    context.tasker.controller.post_click(xy["x"], xy["y"]).wait()
-    time.sleep(2)
 
     # 3. 判断是否可以直接过去
     img = context.tasker.controller.post_screencap().wait().get()
-    is_direct_tp: RecognitionDetail | None = context.run_recognition(f"图片识别地点是否可以直接{type_str}", img)
-    if is_direct_tp and not is_direct_tp.hit:
+    if "marker" in xy:
+        detail = context.run_recognition(
+            "通用文字识别",
+            img,
+            pipeline_override={"通用文字识别": {"expected": xy["title"], "roi": [866, 8, 346, 60]}},
+        )
+        if not detail or not detail.hit:
+            logger.error(f"地图标记详情与 {dest_point} 不符，停止{type_str}")
+            return False
+    is_direct_tp = context.run_recognition(f"图片识别地点是否可以直接{type_str}", img)
+    if not is_direct_tp or context.tasker.stopping:
+        return False
+    if not is_direct_tp.hit:
+        if "marker" in xy:
+            logger.error(f"{type_str}失败：所选地点没有{type_str}按钮")
+            return False
         # 3.1 不能直接过去：继续选择地点
         logger.info("无法直接过去，可能是图标重合，继续选择")
         img = context.tasker.controller.post_screencap().wait().get()
@@ -159,7 +263,8 @@ def teleport_or_navigate(
             return False
 
     # 4. 点击按钮过去
-    context.tasker.controller.post_click(1000, 650).wait()
+    if context.tasker.stopping or not context.tasker.controller.post_click(1000, 650).wait().succeeded:
+        return False
     logger.info(f"点击进行{type_str}至 [{dest_map}：{dest_point}] 等待{type_str}完成...")
     time.sleep(5)
 
@@ -208,35 +313,29 @@ def switch_map(context: Context, dest_map: str) -> bool:
             return False
 
     # 3. 点击左下角按钮展开地图
-    context.tasker.controller.post_click(150, 666).wait()
+    if context.tasker.stopping or not context.tasker.controller.post_click(150, 666).wait().succeeded:
+        return False
     time.sleep(1)
 
-    # 4. OCR搜索地图名字并点击
-    img = context.tasker.controller.post_screencap().wait().get()
-    ocr_result: RecognitionDetail | None = context.run_recognition(
-        "通用文字识别",
-        img,
-        pipeline_override={"通用文字识别": {"expected": dest_map, "roi": [13, 288, 246, 341]}},
-    )
-    if not ocr_result or not ocr_result.hit:
-        # 5. 第一次识别失败：说明地图可能比较多，需要滚动一下再次识别
-        logger.info("第一次识别失败，尝试滚动后再次识别地图名字...")
-        context.tasker.controller.post_swipe(100, 606, 100, 120, 1500).wait()
-        img = context.tasker.controller.post_screencap().wait().get()
-        ocr_result: RecognitionDetail | None = context.run_recognition(
+    # 列表每屏七行。大幅滑动会跳过中间的地图，分段滑动并等惯性滚动结束。
+    controller = context.tasker.controller
+    max_pages = 5
+    for page in range(max_pages):
+        img = controller.post_screencap().wait().get()
+        result = context.run_recognition(
             "通用文字识别",
             img,
             pipeline_override={"通用文字识别": {"expected": dest_map, "roi": [13, 288, 246, 341]}},
         )
-        if not ocr_result or not ocr_result.hit:
-            logger.error("两次识别后还是无法识别到地图名字，地图切换失败！")
+        if result is None or context.tasker.stopping:
             return False
-    # 6. 获得最好结果坐标
-    item = ocr_result.best_result
-    rect = Rect(*item.box)  # type: ignore
-    logger.info(f"目的地图： {rect}, {item.text}")  # type: ignore
-    point_x = int(rect.x + rect.w / 2)
-    point_y = int(rect.y + rect.h / 2)
-    # 7. 选择地图
-    context.tasker.controller.post_click(point_x, point_y).wait()
-    return True
+        if result.hit and result.box:
+            box = result.box
+            logger.info(f"目的地图：{dest_map}，位置：{box}")
+            return controller.post_click(box.x + box.w // 2, box.y + box.h // 2).wait().succeeded
+        if page + 1 < max_pages:
+            if not controller.post_swipe(100, 590, 100, 392, 1300).wait().succeeded:
+                return False
+            time.sleep(1.5)
+    logger.error(f"地图列表中未找到 {dest_map}，停止切换")
+    return False
