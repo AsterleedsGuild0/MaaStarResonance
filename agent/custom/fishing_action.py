@@ -227,11 +227,11 @@ class AutoFishingAction(CustomAction):
                 break
 
             # 6. 开始收线循环
-            need_next = self.reel_loop(context)
-            # 没有下一次了，说明钓鱼被强制结束了
-            if not need_next:
-                break
+            if not self.reel_loop(context):
+                return False
             time.sleep(5)
+            if context.tasker.stopping:
+                return False
 
             # 7.1 本次钓鱼完成，检测并点击继续钓鱼按钮
             img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
@@ -544,120 +544,110 @@ class AutoFishingAction(CustomAction):
         max_tension = 85  # 最大张力限制
 
         # ========== 状态变量 ==========
-        first_start_time = time.time()  # 循环开始时间
-        is_reel_pressed = False  # 当前收线键状态
-        is_rhythm_mode = False  # False: 长按模式 / True: 节奏模式
-        init_time = first_start_time  # 首次按下收线键的时间
-        last_reel_click_time = 0.0  # 上次点击收线键的时间
-        last_arrow_detect_time = 0.0  # 上次确认箭头的时间戳
-        last_arrow_direction = None  # 上次箭头方向
-        is_bow_pressed = False  # 当前方向键状态
+        started = time.monotonic()
+        is_reel_pressed = False
+        is_bow_pressed = False
+        is_rhythm_mode = False
+        last_reel_click_time = last_arrow_detect_time = float("-inf")
+        last_arrow_direction = None
+        timed_out = False
+        released = True
 
-        while self.check_running(context):
-            loop_start_perf = time.perf_counter()
-            now = time.time()
+        try:
+            while self.check_running(context):
+                now = time.monotonic()
+                if now - started >= max_reel_time:
+                    logger.warning(f"[执行钓鱼] 收线时间超过{max_reel_time}秒，强制结束本次钓鱼")
+                    timed_out = True
+                    break
 
-            # ===== 最大收线时间保护 =====
-            if now - first_start_time >= max_reel_time:
-                logger.warning(f"[执行钓鱼] 收线时间超过{max_reel_time}秒，强制结束本次钓鱼")
-                time.sleep(1)  # 缓冲1秒
-                if is_reel_pressed:
-                    self.stop_reel_in(context)
-                if is_bow_pressed:
-                    self.stop_bow(context)
-                # 按ESC回到主界面
-                default_ensure_main_page(context)
-                return True
+                img = capture_frame(context)
+                if img is None or context.tasker.stopping:
+                    return False
 
-            # ===== 获取截图 =====
-            img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
+                if now - started > check_delay:
+                    in_rolling_detail = context.run_recognition("检测钓鱼中图标", img)
+                    if context.tasker.stopping:
+                        return False
+                    if in_rolling_detail and not in_rolling_detail.hit:
+                        self.used_bait_count += 1  # type: ignore
+                        logger.info("[执行钓鱼] 本轮钓鱼结束，等待一会检测'继续钓鱼'按钮...")
+                        break
 
-            # ===== 检测本轮钓鱼是否结束 =====
-            if now - init_time > check_delay:
-                in_rolling_detail: RecognitionDetail | None = context.run_recognition("检测钓鱼中图标", img)
-                if in_rolling_detail and not in_rolling_detail.hit:
-                    self.used_bait_count += 1  # type: ignore
-                    logger.info("[执行钓鱼] 本轮钓鱼结束，等待一会检测'继续钓鱼'按钮...")
-                    del img
-                    if is_reel_pressed:
-                        self.stop_reel_in(context)
-                    if is_bow_pressed:
-                        self.stop_bow(context)
-                    return True
-
-            # ===== 张力检测 / 收线状态判断 =====
-            tension_hit: RecognitionDetail | None = context.run_recognition("检测张力百分比", img)
-            if tension_hit and tension_hit.hit and tension_hit.best_result:
-                tension_raw_text = tension_hit.best_result.text  # type: ignore
-                tension_match = re.search(r"\d+", tension_raw_text)
+                # 张力过高时先松开收线键，再改为节奏点击。
+                tension_hit = context.run_recognition("检测张力百分比", img)
+                if context.tasker.stopping:
+                    return False
+                tension_match = None
+                if tension_hit and tension_hit.hit and tension_hit.best_result:
+                    tension_match = re.search(r"\d+", tension_hit.best_result.text)  # type: ignore
                 if tension_match:
                     tension_num = int(tension_match.group())
-
                     target_rhythm_mode = tension_num >= max_tension
                     if target_rhythm_mode != is_rhythm_mode:
+                        if target_rhythm_mode and is_reel_pressed:
+                            if not self.stop_reel_in(context):
+                                return False
+                            is_reel_pressed = False
                         is_rhythm_mode = target_rhythm_mode
-                        if is_rhythm_mode:
-                            # 从长按切到节奏模式，先松开长按
-                            if is_reel_pressed and self.stop_reel_in(context):
-                                is_reel_pressed = False
-                            last_reel_click_time = 0.0
-                            logger.info(
-                                f"[执行钓鱼] 当前张力 {tension_num}% 超过{max_tension}% -> 收线键切换为 节奏模式"
-                            )
+                        last_reel_click_time = float("-inf")
+                        mode = "节奏" if is_rhythm_mode else "长按"
+                        logger.info(f"[执行钓鱼] 当前张力 {tension_num}% -> 收线键切换为{mode}模式")
+
+                confirmed_arrow = None
+                if now - last_arrow_detect_time >= arrow_cooldown:
+                    confirmed_arrow = self.get_bow_direction(context, img)
+                del img
+                if context.tasker.stopping:
+                    return False
+
+                if confirmed_arrow is not None:
+                    last_arrow_detect_time = now
+                    if confirmed_arrow != last_arrow_direction:
+                        if is_bow_pressed:
+                            # 方向变化时先松开，下一帧再按下新方向。
+                            if not self.stop_bow(context):
+                                return False
+                            is_bow_pressed = False
                         else:
-                            logger.info(
-                                f"[执行钓鱼] 当前张力 {tension_num}% 低于{max_tension}% -> 收线键切换为 长按模式"
-                            )
+                            if not self.start_bow(context, confirmed_arrow):
+                                return False
+                            is_bow_pressed = True
+                            last_arrow_direction = confirmed_arrow
+                        if context.tasker.stopping:
+                            return False
+                if is_rhythm_mode:
+                    if time.monotonic() - last_reel_click_time >= reel_cooldown and self.click_reel(context):
+                        last_reel_click_time = time.monotonic()
+                elif not is_reel_pressed:
+                    is_reel_pressed = self.start_reel_in(context)
+                    if not is_reel_pressed:
+                        return False
 
-            # ===== 箭头检测 =====
-            confirmed_arrow = None
-            if now - last_arrow_detect_time >= arrow_cooldown:
-                confirmed_arrow = self.get_bow_direction(context, img)
-
-            # 检测完就删除截图
-            del img
-
-            # ===== 根据箭头结果处理方向键状态 =====
-            if confirmed_arrow is not None:
-                last_arrow_detect_time = now
-                if last_arrow_direction is None:
-                    # 首次识别到箭头，按住方向键
-                    if self.start_bow(context, confirmed_arrow):
-                        is_bow_pressed = True
-                        last_arrow_direction = confirmed_arrow
-                elif confirmed_arrow == last_arrow_direction:
-                    # 同方向：不改变方向键
-                    pass
-                elif is_bow_pressed:
-                    # 不同方向且当前还按着：先松开
-                    logger.info("[执行钓鱼] 方向变化且上次方向键未松开 -> 先松开方向键")
-                    if self.stop_bow(context):
-                        is_bow_pressed = False
-                else:
-                    # 不同方向且当前已松开：切换并按住新方向
-                    logger.info(f"[执行钓鱼] 方向变化 -> 切换并按住新方向: {confirmed_arrow}")
-                    assert confirmed_arrow is not None
-                    if self.start_bow(context, confirmed_arrow):
-                        is_bow_pressed = True
-                        last_arrow_direction = confirmed_arrow
-
-            # ===== 根据张力模式控制收线键 =====
-            if not is_rhythm_mode:
-                # 长按模式：持续按住收线键
-                if not is_reel_pressed and self.start_reel_in(context):
-                    is_reel_pressed = True
+                remaining = loop_interval - (time.monotonic() - now)
+                if remaining > 0 and not context.tasker.stopping:
+                    time.sleep(remaining)
             else:
-                # 点击节奏模式：点击一次后等待冷却
-                current_time = time.time()
-                if current_time - last_reel_click_time >= reel_cooldown:
-                    if self.click_reel(context):
-                        last_reel_click_time = time.time()
+                return False
+        finally:
+            # 停止时由 TouchDown.auto_up 释放，包括按下结果尚未返回的触点，避免重复抬手。
+            try:
+                if is_reel_pressed and not context.tasker.stopping and not self.stop_reel_in(context):
+                    logger.error("[执行钓鱼] 收线键释放失败")
+                    released = False
+            finally:
+                if is_bow_pressed and not context.tasker.stopping and not self.stop_bow(context):
+                    logger.error("[执行钓鱼] 方向键释放失败")
+                    released = False
 
-            # ===== 控制循环频率 =====
-            elapsed = time.perf_counter() - loop_start_perf
-            time.sleep(max(0.0, loop_interval - elapsed))
-
-        return False
+        if not released or context.tasker.stopping:
+            return False
+        if timed_out:
+            time.sleep(1)
+            if context.tasker.stopping:
+                return False
+            default_ensure_main_page(context)
+        return not context.tasker.stopping
 
     @staticmethod
     def get_bow_direction(
@@ -711,6 +701,8 @@ class AutoFishingAction(CustomAction):
         """
         点击一次收线键
         """
+        if context.tasker.stopping:
+            return False
         result = context.tasker.controller.post_click(1160, 585, self.REEL_IN_CONTACT, 1).wait()
         return result.succeeded
 
@@ -718,8 +710,8 @@ class AutoFishingAction(CustomAction):
         """
         开始收线动作
         """
-        result = context.tasker.controller.post_touch_down(1160, 585, self.REEL_IN_CONTACT, 1).wait()
-        return result.succeeded
+        result = context.run_action("按住钓鱼收线键")
+        return result is not None and result.success
 
     def stop_reel_in(self, context: Context) -> bool:
         """
@@ -732,15 +724,10 @@ class AutoFishingAction(CustomAction):
         """
         开始箭头转向动作
         """
-        if direction == "左":
-            x = 150
-        elif direction == "右":
-            x = 320
-        else:
+        if direction not in ("左", "右"):
             return False
-        y = 530
-        result = context.tasker.controller.post_touch_down(x, y, self.BOWING_CONTACT, 1).wait()
-        return result.succeeded
+        result = context.run_action(f"按住钓鱼{direction}方向键")
+        return result is not None and result.success
 
     def stop_bow(self, context: Context) -> bool:
         """
