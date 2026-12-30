@@ -17,7 +17,8 @@ from agent.constant.map_point import NAVIGATE_DATA
 from agent.custom.app_manage_action import restart_and_login_xhgm, wait_for_switch
 from agent.custom.general.ad_close import capture_frame, click_button
 from agent.custom.general.general import default_ensure_main_page
-from agent.custom.general.world_line_switcher import switch_line
+from agent.custom.general.power_saving_mode import default_exit_power_save
+from agent.custom.general.world_line_switcher import switch_line, wait_line_delay
 from agent.custom.teleport_action import teleport_or_navigate
 from agent.logger import logger
 from agent.utils.fuzzy_utils import get_best_match_single
@@ -93,10 +94,13 @@ class AutoFishingAction(CustomAction):
         if fish_navigation == "不导航":
             logger.info("本次自动钓鱼不需要导航，即原地钓鱼")
         else:
-            teleport_or_navigate(context, None, fish_navigation, "导航", NAVIGATE_DATA)
-            # 确保到达钓鱼点入口
-            has_entry = self.ensure_fish_entry(context)
-            if not has_entry:
+            # 省电遮罩下 M 键仍会切换地图，先唤醒并确认主页面再发按键。
+            default_exit_power_save(context)
+            if context.tasker.stopping or not wait_for_switch(context, area_change_timeout=5):
+                return False
+            if not teleport_or_navigate(context, None, fish_navigation, "导航", NAVIGATE_DATA):
+                return False
+            if not self.ensure_fish_entry(context):
                 return False
         # 打印参数信息
         logger.info(
@@ -229,45 +233,64 @@ class AutoFishingAction(CustomAction):
             # 6. 开始收线循环
             if not self.reel_loop(context):
                 return False
-            time.sleep(5)
-            if context.tasker.stopping:
+            if not wait_line_delay(context, 5):
                 return False
 
             # 7.1 本次钓鱼完成，检测并点击继续钓鱼按钮
-            img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
-            is_continue_fishing: RecognitionDetail | None = context.run_recognition("检测继续钓鱼", img)
-            if is_continue_fishing and is_continue_fishing.hit:
+            img = capture_frame(context)
+            if img is None or context.tasker.stopping:
+                return False
+            is_continue_fishing = context.run_recognition("检测继续钓鱼", img)
+            if is_continue_fishing is None or context.tasker.stopping:
+                return False
+            if is_continue_fishing.hit:
                 self.success_fishing_count += 1
-                # 检查钓鱼结果
                 self.check_fishing_result(context, img)
-                time.sleep(1.5)
-                # 点击继续钓鱼按钮
-                context.run_action("点击继续钓鱼按钮")
+                if not self._continue_fishing(context, 1.5):
+                    return False
             else:
                 logger.info("[钓鱼结果] 鱼鱼跑掉了...")
             del is_continue_fishing, img
-            time.sleep(1)
+            if not wait_line_delay(context, 1):
+                return False
 
         logger.warning("[任务结束] 自动钓鱼已结束！")
         return True
 
     @staticmethod
+    def _continue_fishing(context: Context, delay: float) -> bool:
+        """结算动画结束后重新确认按钮，停止或画面已变化时不再点击。"""
+        if not wait_line_delay(context, delay):
+            return False
+        img = capture_frame(context)
+        if img is None or context.tasker.stopping:
+            return False
+        current = context.run_recognition("检测继续钓鱼", img)
+        if not current or not current.hit or context.tasker.stopping:
+            return False
+        action = context.run_action("点击继续钓鱼按钮")
+        return action is not None and action.success and not context.tasker.stopping
+
+    @staticmethod
     def ensure_fish_entry(context: Context, timeout: int = 120) -> bool:
         """确保导航到达钓鱼点的入口"""
-        start_time = time.time()
-        elapsed_time = 0
-        # 循环检测是否到达不稳定空间的入口
-        while elapsed_time <= timeout and not context.tasker.stopping:
-            elapsed_time = time.time() - start_time
-            img = context.tasker.controller.post_screencap().wait().get()
-            fishing_result: RecognitionDetail | None = context.run_recognition("检测进入钓鱼按钮", img)
-            if fishing_result and fishing_result.hit:
-                del fishing_result, img
+        deadline = time.monotonic() + timeout
+        while not context.tasker.stopping:
+            img = capture_frame(context)
+            if img is None or context.tasker.stopping:
+                return False
+            fishing_result = context.run_recognition("检测进入钓鱼按钮", img)
+            if fishing_result is None or context.tasker.stopping:
+                return False
+            if fishing_result.hit:
                 logger.info("检测到已经到达钓鱼点入口！")
                 return True
-            del fishing_result, img
-            time.sleep(2)
-        logger.error("超 120 秒未到达钓鱼点入口！")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                logger.error(f"超 {timeout} 秒未到达钓鱼点入口！")
+                return False
+            if not wait_line_delay(context, min(2, remaining)):
+                return False
         return False
 
     def env_check(self, context: Context, restart_for_except: bool = True, max_restart_count: int = 5) -> int:
@@ -288,11 +311,8 @@ class AutoFishingAction(CustomAction):
             return -1
         is_continue_fishing: RecognitionDetail | None = context.run_recognition("检测继续钓鱼", img)
         if is_continue_fishing and is_continue_fishing.hit:
-            logger.info("[任务准备] 检测到继续钓鱼按钮，将点击按钮，环境检查通过")
-            time.sleep(1)
-            context.run_action("点击继续钓鱼按钮")
-            del is_continue_fishing, img
-            return 0
+            logger.info("[任务准备] 检测到继续钓鱼按钮，等待确认")
+            return 0 if self._continue_fishing(context, 1) else -1
 
         # 2. 检测进入钓鱼按钮 | 仅有首次启动和异常情况才可能触发
         has_fishing = False
