@@ -62,6 +62,26 @@
             "use_auto_attack": true
         }
     },
+    "检测欢迎回归标题": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["general/欢迎回归标题.png"],
+                "roi": [280, 218, 368, 126],
+                "threshold": 0.85
+            }
+        }
+    },
+    "检测欢迎回归关闭按钮": {
+        "recognition": {
+            "type": "TemplateMatch",
+            "param": {
+                "template": ["general/欢迎回归关闭.png"],
+                "roi": [1048, 140, 32, 32],
+                "threshold": 0.8
+            }
+        }
+    },
     "检测今日不再弹出按钮": {
         "recognition": {
             "type": "OCR",

@@ -15,7 +15,7 @@ from agent.attach.fishing_attach import (
 from agent.constant.fish import FISH_LIST
 from agent.constant.map_point import NAVIGATE_DATA
 from agent.custom.app_manage_action import restart_and_login_xhgm, wait_for_switch
-from agent.custom.general.ad_close import close_ad
+from agent.custom.general.ad_close import capture_frame, click_button
 from agent.custom.general.general import default_ensure_main_page
 from agent.custom.general.world_line_switcher import switch_line
 from agent.custom.teleport_action import teleport_or_navigate
@@ -160,6 +160,8 @@ class AutoFishingAction(CustomAction):
 
             # 2. 环境检查
             env_check_result = self.env_check(context, restart_for_except, max_restart_count)
+            if context.tasker.stopping:
+                return False
             if env_check_result == -1:
                 logger.error("[任务结束] 自动钓鱼环境检查出现无法重试错误，结束任务")
                 return False
@@ -281,7 +283,9 @@ class AutoFishingAction(CustomAction):
             等待下次钓鱼的时间（秒），0表示环境检查通过可以钓鱼，-1表示出现不可恢复错误需要结束任务
         """
         # 1. 检测继续钓鱼按钮 | 每次正常循环的钓鱼都会执行，优先检测
-        img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
+        img = capture_frame(context)
+        if img is None:
+            return -1
         is_continue_fishing: RecognitionDetail | None = context.run_recognition("检测继续钓鱼", img)
         if is_continue_fishing and is_continue_fishing.hit:
             logger.info("[任务准备] 检测到继续钓鱼按钮，将点击按钮，环境检查通过")
@@ -366,24 +370,24 @@ class AutoFishingAction(CustomAction):
             if login_result and login_result.hit:
                 logger.info("[任务准备] 检测到主界面连接开始按钮，准备登录游戏...")
                 # 识别到开始界面
-                context.tasker.controller.post_click(639, 602).wait()
+                if not click_button(context, 639, 602):
+                    return -1
                 time.sleep(8)
                 # 识别出了：进入选角色界面，并重新截图
-                img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
+                img = capture_frame(context)
+                if img is None:
+                    return -1
             del login_result
 
             # 7.2 检测一下是否在选择角色进入游戏页面
             entry_result: RecognitionDetail | None = context.run_recognition("点击进入游戏", img)
             if entry_result and entry_result.hit:
                 # 识别到进入游戏
-                logger.info("[任务准备] 登录结束，点击进入游戏，等待90秒...")
-                context.tasker.controller.post_click(1103, 632).wait()
-                del entry_result
-                # 等待场景切换
-                wait_for_switch(context)
-                # 处理广告
-                close_ad(context)
-                return 1
+                logger.info("[任务准备] 点击进入游戏，等待登录完成...")
+                if not click_button(context, 1103, 632):
+                    return -1
+                del entry_result, img
+                return 1 if wait_for_switch(context, handle_ads=True) else -1
             del entry_result
 
             # 7.3 检测是否登录失效
@@ -398,13 +402,8 @@ class AutoFishingAction(CustomAction):
                 logger.info("[任务准备] 检测不到进入游戏按钮，准备直接重启游戏...")
                 # 等待游戏重启完成
                 restart_result = restart_and_login_xhgm(context)
-                # 处理广告
-                close_ad(context)
                 self.restart_count += 1  # type: ignore
-                if restart_result:
-                    return 1
-                else:
-                    return -1
+                return 1 if restart_result else -1
             logger.info("[任务准备] 检测不到进入游戏按钮，等待30秒...")
         del disconnect_result, fishing_result, reeling_result, img
         # 等待30秒后直接进入下个循环

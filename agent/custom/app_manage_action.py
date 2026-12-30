@@ -1,12 +1,12 @@
 import time
 
-import numpy
 from maa.agent.agent_server import AgentServer
 from maa.context import Context, RecognitionDetail
 from maa.custom_action import CustomAction
 from maa.job import Job
 
 from agent.attach.common_attach import get_area_change_timeout, get_login_timeout
+from agent.custom.general.ad_close import AdResult, capture_frame, click_button, dismiss_ad
 from agent.logger import logger
 from agent.utils.param_utils import CustomActionParam, CustomActionParamError
 
@@ -110,14 +110,16 @@ def restart_and_login_xhgm(context: Context) -> bool:
     app_package_name = "com.tencent.wlfz"
 
     # 先关闭星痕共鸣
-    stop_target_app(context, app_package_name)
+    if context.tasker.stopping or not stop_target_app(context, app_package_name):
+        return False
 
     # 等待5秒再启动星痕共鸣
     logger.info("等待5秒后启动星痕共鸣...")
     time.sleep(5)
 
     # 再启动星痕共鸣
-    start_target_app(context, app_package_name)
+    if context.tasker.stopping or not start_target_app(context, app_package_name):
+        return False
 
     # 等待星痕共鸣启动完成
     logger.info("等待星痕共鸣已启动，等待游戏连接开始...")
@@ -130,7 +132,9 @@ def restart_and_login_xhgm(context: Context) -> bool:
     logger.info("等待8秒后将检测进入游戏按钮...")
     time.sleep(8)
 
-    img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
+    img = capture_frame(context)
+    if img is None:
+        return False
     entry_result: RecognitionDetail | None = context.run_recognition("点击进入游戏", img)
     if not entry_result or not entry_result.hit:
         # 未识别到进入游戏
@@ -138,12 +142,13 @@ def restart_and_login_xhgm(context: Context) -> bool:
         return False
 
     # 识别到进入游戏，点击进入游戏
-    context.tasker.controller.post_click(1103, 632).wait()
-    logger.info("星痕共鸣进入游戏成功，将等待登录完成...")
-    del entry_result
+    if not click_button(context, 1103, 632):
+        return False
+    logger.info("已点击进入游戏，将等待登录完成...")
+    del entry_result, img
 
     # 等待进入游戏主界面
-    return wait_for_switch(context, area_change_timeout)
+    return wait_for_switch(context, area_change_timeout, handle_ads=True)
 
 
 def wait_for_start(context: Context, login_timeout: int) -> bool:
@@ -152,14 +157,15 @@ def wait_for_start(context: Context, login_timeout: int) -> bool:
     elapsed_time = 0
     while elapsed_time <= login_timeout and not context.tasker.stopping:
         elapsed_time = time.time() - start_time
-        img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
+        img = capture_frame(context)
+        if img is None:
+            return False
         # 登录完成检测
         login_result: RecognitionDetail | None = context.run_recognition("点击连接开始", img)
         if login_result and login_result.hit:
             del login_result, img
             logger.info("检测到星痕共鸣已经成功启动完游戏！")
-            context.tasker.controller.post_click(639, 602).wait()
-            return True
+            return click_button(context, 639, 602)
         # 登录信息失效检测
         no_login_result: RecognitionDetail | None = context.run_recognition("检测是否需要登录", img)
         if no_login_result and no_login_result.hit:
@@ -172,7 +178,7 @@ def wait_for_start(context: Context, login_timeout: int) -> bool:
     return False
 
 
-def wait_for_switch(context: Context, area_change_timeout: int | None = None) -> bool:
+def wait_for_switch(context: Context, area_change_timeout: int | None = None, *, handle_ads: bool = False) -> bool:
     """等待场景切换"""
     if area_change_timeout is None:
         try:
@@ -180,18 +186,42 @@ def wait_for_switch(context: Context, area_change_timeout: int | None = None) ->
         except CustomActionParamError as exc:
             logger.error(f"等待场景切换失败：{exc}")
             return False
-    start_time = time.time()
-    elapsed_time = 0
-    while elapsed_time <= area_change_timeout and not context.tasker.stopping:
-        elapsed_time = time.time() - start_time
-        img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
-        area_change_result: RecognitionDetail | None = context.run_recognition("图片识别是否在主页面", img)
-        if area_change_result and area_change_result.hit:
-            del area_change_result, img
-            logger.info("检测到星痕共鸣已经成功切换场景！")
-            return True
-        del area_change_result, img
-        time.sleep(2)
+    deadline = time.monotonic() + area_change_timeout
+    attempts = 0
+    confirming_home = False
+    while not context.tasker.stopping:
+        img = capture_frame(context)
+        if handle_ads:
+            if img is None:
+                return False
+            # 弹窗可能没有完全遮挡主页面图标，登录时先检查弹窗。
+            result = dismiss_ad(context, img, attempts)
+            if result == AdResult.FAILED:
+                return False
+            if result == AdResult.CLICKED:
+                attempts += 1
+                img = None  # 点击前的画面不能用于确认主页面
+
+        home = context.run_recognition("图片识别是否在主页面", img) if img is not None else None
+        if context.tasker.stopping:
+            return False
+        if home and home.hit:
+            if not handle_ads or confirming_home:
+                logger.info("检测到星痕共鸣已经成功切换场景！")
+                return True
+            # 超时限制的是首次进入主页面，临近截止时也要给迟到的广告一次独立的确认机会。
+            confirming_home = True
+            del img, home
+            time.sleep(5)
+            continue
+        confirming_home = False
+        del img, home
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(2, remaining))
+        if time.monotonic() >= deadline:
+            break
     # 超时未进入游戏主页面
     logger.error(f"星痕共鸣切换场景超过{area_change_timeout}秒限制 或者 被手动停止，请检查游戏状态！")
     return False
