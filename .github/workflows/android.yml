@@ -6,6 +6,9 @@ on:
       version:
         required: true
         type: string
+      abis:
+        required: true
+        type: string
       version-code:
         required: true
         type: string
@@ -23,18 +26,27 @@ permissions:
   contents: read
 
 jobs:
+  test-packaging:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Check Android packaging
+        run: python -m unittest discover -s tests -p test_android_packaging.py -v
+
   build-android:
-    name: MaaFwApp (${{ matrix.arch }})
+    needs: test-packaging
+    name: MaaFwApp (${{ matrix.abi }})
+    env:
+      ARCH: ${{ matrix.abi == 'arm64-v8a' && 'arm64' || 'x64' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - abi: arm64-v8a
-            arch: arm64
-          - abi: x86_64
-            arch: x64
+        abi: ${{ fromJSON(inputs.abis) }}
 
     steps:
       - name: Checkout project resources
@@ -47,9 +59,6 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-
-      - name: Check Android packaging
-        run: python -m unittest discover -s tests -p test_android_packaging.py -v
 
       - name: Prepare Android payload and profile
         id: prepare
@@ -80,6 +89,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
+          cache: gradle
+          cache-dependency-path: |
+            android/MaaFwApp/**/*.gradle.kts
+            android/MaaFwApp/gradle/libs.versions.toml
+            android/MaaFwApp/gradle/wrapper/gradle-wrapper.properties
+            android/maafwapp.init.gradle
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
@@ -183,14 +198,14 @@ jobs:
             --certificate "$CERTIFICATE" \
             --build-tools "$ANDROID_HOME/build-tools/${{ steps.prepare.outputs.build_tools }}"
           mkdir -p android-artifacts
-          name="MaaStarResonance-android-${{ matrix.arch }}-$TAG.apk"
+          name="MaaStarResonance-android-$ARCH-$TAG.apk"
           cp "${apks[0]}" "android-artifacts/$name"
           (cd android-artifacts && sha256sum "$name" > "$name.sha256")
 
       - name: Upload signed APK and checksum
         uses: actions/upload-artifact@v7
         with:
-          name: MaaStarResonance-android-${{ matrix.arch }}
+          name: MaaStarResonance-android-${{ env.ARCH }}
           path: android-artifacts
           if-no-files-found: error
           retention-days: 7

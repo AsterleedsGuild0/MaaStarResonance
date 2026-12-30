@@ -2,60 +2,51 @@ name: check
 
 on:
   push:
-    branches:
-      - "**"
-    paths:
+    branches: ["**"]
+    paths: &resource_paths
       - ".github/workflows/check.yml"
+      - ".python-version"
+      - "pyproject.toml"
+      - "uv.lock"
       - "assets/**"
+      - "agent/**"
+      - "android/**"
       - "**.py"
-      - "docs/**"
-      - "README.md"
-      - "sidebars.js"
-      - "docusaurus.config.js"
-      - "package.json"
   pull_request:
-    branches:
-      - "**"
-    paths:
-      - ".github/workflows/check.yml"
-      - "assets/**"
-      - "**.py"
-      - "docs/**"
-      - "README.md"
-      - "sidebars.js"
-      - "docusaurus.config.js"
-      - "package.json"
+    paths: *resource_paths
   workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resource-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event_name }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   resource_check:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
-          fetch-depth: 0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: 20
-          cache: npm
-
-      - name: Setup uv
-        uses: astral-sh/setup-uv@v7
-
-      - name: Install Node dependencies
-        run: npm ci
-
-      # pip install maafw
-      - name: Install maafw
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install locked dependencies
+        run: uv sync --locked --no-install-project
+      - name: Check both RapidFuzz backends
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install --upgrade maafw --pre
+          for backend in cpp python; do
+            RAPIDFUZZ_IMPLEMENTATION="$backend" .venv/bin/python - <<'PY'
+          from agent.utils.fuzzy_utils import get_best_match_single
+          assert get_best_match_single("原地复活", ["就近复活", "原地复活"]) == "原地复活"
+          assert get_best_match_single("原地复活", ["跳过"]) is None
+          PY
+          done
+      - name: Check resources with the locked MaaFramework
+        run: .venv/bin/python scripts/check_resource.py assets/resource/base
 
-      - name: Run docs check
-        run: npm run docs:check
-
-      - name: Check Resource
-        run: |
-          python scripts/check_resource.py ./assets/resource/base/
+  docs:
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    uses: ./.github/workflows/docs.yml

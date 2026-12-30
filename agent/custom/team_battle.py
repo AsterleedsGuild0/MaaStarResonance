@@ -6,7 +6,7 @@ from maa.context import Context
 from maa.custom_action import CustomAction
 
 from agent.attach.common_attach import get_area_change_timeout
-from agent.custom.general.battle_frame import BattleError, BattleFrame, battle_frames, run_battle_task
+from agent.custom.general.battle_frame import BattleError, BattleFrame, CutsceneSkipper, battle_frames, run_battle_task
 from agent.custom.general.combat import CombatController
 from agent.custom.general.power_saving_mode import exit_power_saving_mode
 from agent.logger import logger
@@ -30,6 +30,7 @@ class _TeamBattle:
     def __init__(self, context: Context, first_wait: int, rotate_interval: int):
         self.switch_timeout = get_area_change_timeout(context)
         self.rotate_interval = rotate_interval
+        self.cutscene = CutsceneSkipper()
         self.enter(_Phase.IDLE, first_wait)
 
     def enter(self, phase: _Phase, timeout: int) -> None:
@@ -55,10 +56,12 @@ class _TeamBattle:
         return now - self.main_since >= 2 or now >= self.deadline
 
     def lobby(self, frame: BattleFrame, now: float) -> None:
+        allow_ocr = self.phase != _Phase.IDLE
         if frame.match("同意申请与邀请入队", click=True):
             self.enter(_Phase.JOINED, _CONFIRM_TIMEOUT)
-        elif frame.confirm(allow_ocr=self.phase != _Phase.IDLE):
-            self.enter(_Phase.LOADING, self.switch_timeout)
+        elif frame.confirm(allow_ocr=allow_ocr, click=False):
+            if frame.confirm_if_still_visible(allow_ocr=allow_ocr):
+                self.enter(_Phase.LOADING, self.switch_timeout)
         elif self.phase == _Phase.LEAVING:
             if frame.match("图片识别是否在主页面"):
                 self.enter(_Phase.IDLE, _IDLE_TIMEOUT)
@@ -99,8 +102,9 @@ class _TeamBattle:
             self.confirm_visible = frame.confirm(allow_ocr=True, click=False)
             if self.confirm_visible:
                 return
-        elif frame.confirm(allow_ocr=True):
-            self.enter(_Phase.LOADING, self.switch_timeout)
+        elif frame.confirm(allow_ocr=True, click=False):
+            if frame.confirm_if_still_visible(allow_ocr=True):
+                self.enter(_Phase.LOADING, self.switch_timeout)
             return
         if frame.match("同意申请与邀请入队", click=True):
             self.enter(_Phase.JOINED, _CONFIRM_TIMEOUT)
@@ -112,6 +116,8 @@ class _TeamBattle:
         now = time.monotonic()
         if self.phase in (_Phase.IDLE, _Phase.JOINED, _Phase.LEAVING):
             self.lobby(frame, now)
+        elif self.phase in (_Phase.LOADING, _Phase.FIGHTING) and self.cutscene.skip(frame, now):
+            self.main_since = None
         elif not self.settlement(frame):
             if self.phase == _Phase.LOADING:
                 self.loading(frame, now)

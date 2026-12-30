@@ -30,13 +30,13 @@ if str(REPO_ROOT) not in sys.path:
 
 RELEASES_DIR = REPO_ROOT / "releases"
 PLATFORM_MATRIX = [(system, arch) for system in ("win", "macos", "linux") for arch in ("aarch64", "x86_64")]
-DEFAULT_VERSIONS = {"MaaFramework": "v6.1.0-rc.1", "MFAAvalonia": "v2.17.0-beta.1", "MXU": "v2.13.1"}
+DEFAULT_VERSIONS = {"MaaFramework": "v6.1.0-rc.1", "MFAAvalonia": "v2.17.0", "MXU": "v2.13.1"}
 # GitHub Release 公开的资产摘要。固定 Windows 基线可在没有 API 访问权限时校验离线缓存。
 WINDOWS_SHA256 = {
     "MAA-win-x86_64-v6.1.0-rc.1.zip": "c42a40e28952b7634bc56bbbb4f584e9857d4c416aa2b311f4a63663d65424dd",
     "MAA-win-aarch64-v6.1.0-rc.1.zip": "a79bfe3fec84ea7a4bb3440293bba9c271c8fe4f4b31c949ad7f7fa9315b53f8",
-    "MFAAvalonia-v2.17.0-beta.1-win-x64.zip": "83856336f749f6e0b261328a98b117efb402d8136d6b97c5b818e58992760eaf",
-    "MFAAvalonia-v2.17.0-beta.1-win-arm64.zip": "e4cebba4e05015c5b2626c145d5ce7a1074c2f2a686c5a5b58c1ef81b2753bec",
+    "MFAAvalonia-v2.17.0-win-x64.zip": "44a25eac169811e9c0c314e7e56a9ea4ab8305adb857acdc3e2373229f6b7725",
+    "MFAAvalonia-v2.17.0-win-arm64.zip": "2fbda63498d9036b62e90a29f07ec51bbcb61a0afbd7c575d73f47662d4cf2d7",
     "MXU-win-x86_64-v2.13.1.zip": "c407c2336f4cab44cf0c681a0d99ef6dc2fc3b80cabb6c98a4b01f8f369bc980",
     "MXU-win-aarch64-v2.13.1.zip": "a6d139cf3fd9d05345cf0051c1b057bddd30edf6ab5a0848577d2b0f838e239c",
 }
@@ -234,9 +234,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="在本机装配并打包多平台产物")
     ap.add_argument("--tag", help="版本标签，如 v1.2.3；若省略，将自动生成临时标记")
     ap.add_argument("--gui", choices=("mfa", "mxu"), help="显式选择客户端生成测试包；省略生成原名 MFA 包")
-    ap.add_argument("--maafw-version", help="MaaFramework 标签，默认 v6.1.0-rc.1（MAAFW_VERSION）")
-    ap.add_argument("--mfaa-version", help="MFAAvalonia 标签，默认 v2.17.0-beta.1（MFAA_VERSION）")
-    ap.add_argument("--mxu-version", help="MXU 标签，默认 v2.13.1（MXU_VERSION）")
+    ap.add_argument(
+        "--maafw-version", help=f"MaaFramework 标签，默认 {DEFAULT_VERSIONS['MaaFramework']}（MAAFW_VERSION）"
+    )
+    ap.add_argument("--mfaa-version", help=f"MFAAvalonia 标签，默认 {DEFAULT_VERSIONS['MFAAvalonia']}（MFAA_VERSION）")
+    ap.add_argument("--mxu-version", help=f"MXU 标签，默认 {DEFAULT_VERSIONS['MXU']}（MXU_VERSION）")
     ap.add_argument("--skip-deps", action="store_true", help="离线使用缓存附件；MXU 仅支持内置摘要版本")
     ap.add_argument("--keep-archives", action="store_true", help="保留下载的压缩包（默认已缓存）")
     ap.add_argument("--keep-staging", action="store_true", help="保留 staging 工作目录")

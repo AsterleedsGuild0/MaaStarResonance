@@ -1,6 +1,6 @@
 [project]
 name = "MaaStarResonance"
-version = "0.13.0"
+version = "0.13.1"
 description = "基于MAAFW的星痕共鸣黑盒测试工具"
 authors = [
     { name = "233Official", email = "ayusummer233@outlook.com" },
@@ -8,13 +8,13 @@ authors = [
 ]
 license = { text = "AGPL-3.0" }
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
-    "loguru>=0.7.3",
+    "loguru>=0.8.0",
     "maafw==6.1.0rc1",
-    "pip>=25.3",
-    "rapidfuzz>=3.14.3",
-    "tzdata>=2025.2",
+    "pip>=26.3.1",
+    "rapidfuzz>=4.0.1",
+    "tzdata>=2026.6",
 ]
 
 # 自动扫描 agent 下所有包
@@ -31,7 +31,7 @@ agent = ["**/*"]
 include-package-data = true
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 120
 include = ["*.py", "*.pyi"]
 extend-exclude = ["assets/MaaCommonAssets", "agent/plugins", "android/MaaFwApp"]

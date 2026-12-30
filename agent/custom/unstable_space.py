@@ -7,7 +7,7 @@ from maa.custom_action import CustomAction
 
 from agent.attach.battle_attach import get_unstable_space_type, get_use_auto_attack
 from agent.attach.common_attach import get_area_change_timeout
-from agent.custom.general.battle_frame import BattleError, battle_frames, capture_battle_frame
+from agent.custom.general.battle_frame import BattleError, CutsceneSkipper, battle_frames
 from agent.custom.general.combat import CombatController
 from agent.logger import logger
 from agent.utils.param_utils import CustomActionParam, CustomActionParamError
@@ -21,20 +21,13 @@ class _Phase(Enum):
     LEAVING = "等待返回主界面或下一轮确认"
 
 
-def _confirm_if_still_visible(context: Context) -> bool:
-    """队长可能临时取消，首次发现确认框后只点击新截图中仍存在的按钮。"""
-    time.sleep(0.5)
-    if context.tasker.stopping:
-        raise BattleError("任务已停止")
-    return capture_battle_frame(context).confirm(allow_ocr=True)
-
-
 def _assist_member(context: Context, limit: int, auto_attack: bool) -> bool:
     switch_timeout = get_area_change_timeout(context)
     completed = 0
     phase = _Phase.WAITING
     deadline = 0.0
     combat: CombatController | None = None
+    cutscene = CutsceneSkipper()
     confirm_visible = False
     main_since = None
     logger.info(f"不稳定空间：等待队长发起挑战，目标次数：{limit or '无限'}")
@@ -53,18 +46,22 @@ def _assist_member(context: Context, limit: int, auto_attack: bool) -> bool:
             logger.info(f"不稳定空间已完成 {completed} 次")
             if last_round:
                 return True
-            confirm_visible = next_round and _confirm_if_still_visible(context)
+            confirm_visible = next_round and frame.confirm_if_still_visible(allow_ocr=True)
             phase = _Phase.LOADING if confirm_visible else _Phase.WAITING
             deadline = time.monotonic() + switch_timeout
             main_since = None
             continue
 
         if phase == _Phase.WAITING and frame.confirm(allow_ocr=True, click=False):
-            if _confirm_if_still_visible(context):
+            if frame.confirm_if_still_visible(allow_ocr=True):
                 phase = _Phase.LOADING
                 confirm_visible = True
                 deadline = time.monotonic() + switch_timeout
                 main_since = None
+            continue
+
+        if phase in (_Phase.LOADING, _Phase.FIGHTING) and cutscene.skip(frame, now):
+            main_since = None
             continue
 
         in_instance = frame.in_instance()
@@ -89,7 +86,7 @@ def _assist_member(context: Context, limit: int, auto_attack: bool) -> bool:
             # 旧确认框消失后才允许再次点击；残留弹窗不能无限刷新超时。
             visible = frame.confirm(allow_ocr=True, click=False)
             if visible and not confirm_visible:
-                if not _confirm_if_still_visible(context):
+                if not frame.confirm_if_still_visible(allow_ocr=True):
                     continue
                 deadline = time.monotonic() + switch_timeout
             confirm_visible = visible

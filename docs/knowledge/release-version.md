@@ -59,7 +59,7 @@ git push --atomic origin HEAD:<发布分支> refs/tags/vX.Y.Z
 ## 4. 跟踪工作流与 Release
 
 1. 推送 `v*` tag 会触发 `.github/workflows/install.yml` 的构建、Release 和 Mirror酱流程。分支推送和 PR 受 `paths` 过滤，和手动触发一样不会发版。分支与 tag 同推时，按**完整提交 SHA、tag 和事件**找到 tag push 的 run；分支 run 中发布任务 skipped 不代表发版成功。
-2. 记录 run URL，用 `gh run watch <run-id> --exit-status` 等待完成。确认 Windows x64/ARM64、Android arm64/x64、更新说明、`release`、Mirror酱四平台上传和更新说明同步均成功。另查同一提交的 `check`：它按分支推送或 PR 的变更路径触发，不是由 tag 触发。失败时查看具体 job 日志，报告失败阶段，不反复推 tag 试错。
+2. 记录 run URL，用 `gh run watch <run-id> --exit-status` 等待完成。标签的 `install` 强制执行资源和文档检查、Windows x64/ARM64 及 Android arm64/x64 构建，全部成功后才生成更新说明。确认 `release`、Mirror酱四平台上传和更新说明同步均成功。分支上按路径触发的独立检查不能代替标签内的检查。失败时查看具体 job 日志，报告失败阶段，不反复推 tag 试错。
 3. 工作流可能将 `CHANGELOG.md` 和 `.github/changelog/changelog-pr-authors.json` 的变更回写到默认分支。发版 tag 仍应指向原发版提交，不因此挪动 tag 或把机器人提交误认作本次构建的 SHA。
 4. 全部工作流完成后，用 `gh release view <tag>` 或 Release 页面确认目标版本已发布、不是草稿、预发布标记符合预期、更新说明存在，并核对附件齐全：Windows `x86_64` / `aarch64` 各一份 ZIP，Android `arm64` / `x64` 各一份 APK 及对应 `.apk.sha256`。按目标 tag 核对，不只看 latest。
 5. 发布验证通过后，同步本地代码以拉取机器人回写的 Changelog 提交：确认本地当前位于机器人回写的默认分支（通常为 `main`），且工作区干净，再执行 `git pull --ff-only <远端> <默认分支>`。不在 tag 的 detached HEAD 上拉取，也不将默认分支合并进其他分支；若当前分支不符、存在未提交改动或无法快进，保留现场并报告未同步原因，禁止自动 stash、reset、强推或覆盖用户改动。同步本地分支不改变发版 tag 的指向。

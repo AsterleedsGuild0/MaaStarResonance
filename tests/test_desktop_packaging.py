@@ -38,6 +38,7 @@ SDK.update(
         "share/MaaAgentBinary/minitouch/arm64-v8a/minitouch": b"arm64",
     }
 )
+MFA_X64_ARCHIVE = f"MFAAvalonia-{build.DEFAULT_VERSIONS['MFAAvalonia']}-win-x64.zip"
 MFA = {
     "MFAAvalonia.exe": b"mfa",
     "MFAAvalonia.dll": b"assembly",
@@ -118,7 +119,7 @@ class DesktopPackagingTest(unittest.TestCase):
         self.cache("MaaFramework", "MAA-win-x86_64-v6.1.0-rc.1.zip", SDK)
         mfa = self.cache(
             "MFAAvalonia",
-            "MFAAvalonia-v2.17.0-beta.1-win-x64.zip",
+            MFA_X64_ARCHIVE,
             {**MFA, "runtimes/win-x64/native/MaaFramework.dll": b"old"},
         )
         self.package()
@@ -167,6 +168,17 @@ class DesktopPackagingTest(unittest.TestCase):
         self.assertIn("# init_python_env", (self.root / "agent/main.py").read_text())
         self.assertFalse((self.root / "assets/resource/base/model/ocr").exists())
         self.assertEqual((self.root / "assets/interface.json").read_text(), "// JSONC\n" + json.dumps(self.pi))
+
+    def test_offline_default_mfa_rejects_corrupt_cache(self) -> None:
+        version = build.DEFAULT_VERSIONS["MFAAvalonia"]
+        cache = self.releases / "submodules" / "MFAAvalonia" / version
+        cache.mkdir(parents=True)
+        for arch in ("x86_64", "aarch64"):
+            with self.subTest(arch=arch):
+                name = build.asset_name("MFAAvalonia", version, "win", arch)
+                (cache / name).write_bytes(b"corrupt")
+                with self.assertRaisesRegex(ValueError, "SHA256"):
+                    build.fetch_archive("MFAAvalonia", version, name, None, True)
 
     def test_arm64_mfa_version_override(self) -> None:
         self.cache("MaaFramework", "MAA-win-aarch64-v6.1.0-rc.1.zip", SDK)
@@ -228,7 +240,7 @@ class DesktopPackagingTest(unittest.TestCase):
             with self.subTest(missing=missing):
                 incomplete = MFA.copy()
                 incomplete.pop(missing)
-                self.cache("MFAAvalonia", "MFAAvalonia-v2.17.0-beta.1-win-x64.zip", incomplete)
+                self.cache("MFAAvalonia", MFA_X64_ARCHIVE, incomplete)
                 with self.assertRaisesRegex(FileNotFoundError, missing):
                     self.package("--gui", "mfa")
                 self.assertFalse(list(self.out.glob("*.zip")))
