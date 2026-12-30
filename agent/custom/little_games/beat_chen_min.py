@@ -121,6 +121,8 @@ class BeatChenMinPointAction(CustomAction):
             need_switch_list = line_list[index:] + line_list[:index]
             # 尝试切换分线
             has_next = switch_line(context, need_switch_list)
+            if context.tasker.stopping:
+                return False
             # 尝试次数 + 1
             self.tried_count += 1  # type: ignore
             # 切换失败，通常表示已经在这条线了

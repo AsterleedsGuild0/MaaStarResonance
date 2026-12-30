@@ -9,7 +9,7 @@ from agent.constant.key_event import ANDROID_KEY_EVENT_DATA
 from agent.constant.map_point import NAVIGATE_DATA
 from agent.custom.general.general import ensure_main_page
 from agent.custom.general.power_saving_mode import exit_power_saving_mode
-from agent.custom.general.world_line_switcher import switch_line
+from agent.custom.general.world_line_switcher import switch_line, wait_line_delay
 from agent.custom.teleport_action import teleport_or_navigate
 from agent.logger import logger
 from agent.utils.param_utils import CustomActionParam
@@ -55,7 +55,8 @@ class CatchFishPointAction(CustomAction):
 
             if need_line and self.is_first_time:
                 switch_line(context, [str(need_line)])
-                time.sleep(1)
+                if not wait_line_delay(context, 1):
+                    return False
             self.is_first_time = False
 
             # 确保进入游鱼暴走

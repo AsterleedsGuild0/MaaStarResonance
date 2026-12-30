@@ -21,10 +21,15 @@ def default_exit_power_save(context: Context) -> None:
         context (Context): 当前上下文
     """
     try:
-        # 示例：
+        if context.tasker.stopping:
+            return
         img = context.tasker.controller.post_screencap().wait().get()
+        if context.tasker.stopping:
+            return
         detail = context.run_recognition("识别是否在省电模式", img)
         if detail and detail.hit:
+            if context.tasker.stopping:
+                return
             logger.debug("[ExitPowerSave] 尝试退出省电模式")
             context.run_task(entry="从省电模式唤醒")
         else:

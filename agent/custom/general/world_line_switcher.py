@@ -1,6 +1,5 @@
 import time
 
-import numpy
 from maa.agent.agent_server import AgentServer
 from maa.context import Context, RecognitionDetail
 from maa.custom_action import CustomAction
@@ -24,6 +23,25 @@ class SwitchLineAction(CustomAction):
         return switch_line(context, line_list)
 
 
+def wait_line_delay(context: Context, seconds: float) -> bool:
+    """等待切线操作生效，收到停止请求则提前返回 False。"""
+    tasker = context.tasker
+    deadline = time.monotonic() + seconds
+    while not tasker.stopping:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return True
+        time.sleep(min(0.1, remaining))
+    return False
+
+
+def _recognize_main_page(context: Context) -> RecognitionDetail | None:
+    img = context.tasker.controller.post_screencap().wait().get()
+    if context.tasker.stopping:
+        return None
+    return context.run_recognition("图片识别是否在主页面", img)
+
+
 def switch_line(context: Context, line_list: list[str]) -> bool:
     """
     尝试根据列表切换分线，直到成功或列表为空
@@ -45,61 +63,62 @@ def switch_line(context: Context, line_list: list[str]) -> bool:
         logger.error(f"切换分线失败：{exc}")
         return False
 
-    # 是否正在尝试切换
-    is_trying = False
-
     default_exit_power_save(context)
 
     for line_str in line_list:
         if context.tasker.stopping:
-            return True
+            return False
         # 按 P 键打开分线列表
         context.tasker.controller.post_click_key(ANDROID_KEY_EVENT_DATA["KEYCODE_P"]).wait()
-        time.sleep(3)
+        if not wait_line_delay(context, 3):
+            return False
         # 点击右下角输入框
         context.tasker.controller.post_click(989, 672).wait()
-        time.sleep(3)
+        if not wait_line_delay(context, 3):
+            return False
         # 输入分线名称
         context.run_action(
             "输入聊天框内容",
             pipeline_override={"输入聊天框内容": {"action": {"type": "InputText", "param": {"input_text": line_str}}}},
         )
-        time.sleep(3)
+        if not wait_line_delay(context, 3):
+            return False
         # 点击确定按钮
         context.tasker.controller.post_click(1217, 668).wait()
-        time.sleep(3)
+        if not wait_line_delay(context, 3):
+            return False
         # 点击前往分线
         context.tasker.controller.post_click(1189, 674).wait()
-        time.sleep(3)
-        # 检测是否正在切换场景
-        img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
-        detail: RecognitionDetail | None = context.run_recognition("图片识别是否在主页面", img)
-        # 切换成功：跳出循环，否则继续循环下一个分线
+        if not wait_line_delay(context, 3):
+            return False
+        # 不再显示主页面，开始等待场景切换；否则尝试下一条分线。
+        detail = _recognize_main_page(context)
         if detail and not detail.hit:
-            is_trying = True
             break
-
-    # 切换失败
-    if not is_trying:
+    else:
+        if context.tasker.stopping:
+            return False
         logger.error("分线列表中所有分线均切换失败！")
         # 切换失败了需要再按一下 P 返回
         context.tasker.controller.post_click_key(ANDROID_KEY_EVENT_DATA["KEYCODE_P"]).wait()
-        time.sleep(1)
+        wait_line_delay(context, 1)
         return False
 
     # 等待场景切换完成
-    start_time = time.time()
+    start_time = time.monotonic()
     elapsed_time = 0
-    while elapsed_time <= area_change_timeout and not context.tasker.stopping:
-        elapsed_time = time.time() - start_time
-        img: numpy.ndarray = context.tasker.controller.post_screencap().wait().get()
-        area_change_result: RecognitionDetail | None = context.run_recognition("图片识别是否在主页面", img)
-        if area_change_result and area_change_result.hit:
-            del area_change_result, img
+    while elapsed_time <= area_change_timeout:
+        if context.tasker.stopping:
+            return False
+        elapsed_time = time.monotonic() - start_time
+        detail = _recognize_main_page(context)
+        if context.tasker.stopping:
+            return False
+        if detail and detail.hit:
             logger.info("检测到已经成功切换场景，分线切换已完成！")
             return True
-        del area_change_result, img
-        time.sleep(2)
+        if not wait_line_delay(context, 2):
+            return False
 
     # 超时场景未切换完成
     logger.error("切换场景超时，未检测到主页面，请检查应用状态！")

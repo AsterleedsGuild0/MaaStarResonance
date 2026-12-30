@@ -46,6 +46,8 @@ class CocoonActionAction(CustomAction):
 
         # 尝试切换到一条靠前的分线
         switch_line(context, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"])
+        if context.tasker.stopping:
+            return False
 
         # 确保自动战斗关闭
         auto_attack(context, attack_type=0)
