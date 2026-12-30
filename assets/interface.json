@@ -172,10 +172,6 @@
             ]
         },
         {
-            "name": "自动挂Lv10茧",
-            "entry": "自动挂Lv10茧"
-        },
-        {
             "name": "重启并登录星痕共鸣",
             "entry": "重启并登录星痕共鸣",
             "description": "请确保登录信息未过期",
@@ -202,14 +198,6 @@
             "entry": "传送地图传送点",
             "option": [
                 "目的传送地图选择"
-            ]
-        },
-        {
-            "name": "地图导航",
-            "entry": "导航地图导航点",
-            "description": "浮游之茧是赛季地点。仅在地图标记列表中找到对应等级的茧时导航，未找到会停止任务。",
-            "option": [
-                "目的导航地图选择"
             ]
         },
         {
@@ -1687,67 +1675,6 @@
                         "获取参数-传送所需传送点": {
                             "attach": {
                                 "dest_tele_point": "西斯莱萨矿场-一号矿洞"
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "目的导航地图选择": {
-            "type": "select",
-            "cases": [
-                {
-                    "name": "巴哈马尔高原",
-                    "option": [
-                        "巴哈马尔高原导航点选择"
-                    ],
-                    "pipeline_override": {
-                        "获取参数-导航所需地图": {
-                            "attach": {
-                                "dest_map": "巴哈马尔高原"
-                            }
-                        }
-                    }
-                },
-                {
-                    "name": "月影之野",
-                    "option": [
-                        "月影之野导航点选择"
-                    ],
-                    "pipeline_override": {
-                        "获取参数-导航所需地图": {
-                            "attach": {
-                                "dest_map": "月影之野"
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "巴哈马尔高原导航点选择": {
-            "type": "select",
-            "cases": [
-                {
-                    "name": "Lv60浮游之茧",
-                    "pipeline_override": {
-                        "获取参数-导航所需导航点": {
-                            "attach": {
-                                "dest_navigate_point": "Lv60浮游之茧"
-                            }
-                        }
-                    }
-                }
-            ]
-        },
-        "月影之野导航点选择": {
-            "type": "select",
-            "cases": [
-                {
-                    "name": "Lv75浮游之茧",
-                    "pipeline_override": {
-                        "获取参数-导航所需导航点": {
-                            "attach": {
-                                "dest_navigate_point": "Lv75浮游之茧"
                             }
                         }
                     }

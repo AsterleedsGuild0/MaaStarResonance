@@ -27,25 +27,7 @@ def get_dest_tele_point(context: Context) -> str:
     ...
 
 
-@attach_param("获取参数-导航所需地图", "dest_map", "")
-def get_dest_navi_map(context: Context) -> str:
-    """获取导航所需地图参数"""
-    ...
-
-
-@attach_param("获取参数-导航所需导航点", "dest_navigate_point", "")
-def get_dest_navigate_point(context: Context) -> str:
-    """获取导航所需导航点参数"""
-    ...
-
-
 @attach_param_list("获取参数-需要切换的世界分线ID列表", "line_ids")
 def get_world_line_id_list(context: Context) -> list[str]:
     """获取需要切换的世界分线ID列表参数"""
-    ...
-
-
-@attach_param("获取参数-需要刷的茧", "cocoon_name", "")
-def get_need_cocoon_name(context: Context) -> str:
-    """获取需要刷的茧参数"""
     ...

@@ -7,14 +7,6 @@
             }
         }
     },
-    "导航地图导航点": {
-        "action": {
-            "type": "Custom",
-            "param": {
-                "custom_action": "NavigatePoint"
-            }
-        }
-    },
     "获取参数-传送所需地图": {
         "action": {
             "type": "DoNothing"
@@ -29,22 +21,6 @@
         },
         "attach": {
             "dest_tele_point": ""
-        }
-    },
-    "获取参数-导航所需地图": {
-        "action": {
-            "type": "DoNothing"
-        },
-        "attach": {
-            "dest_map": ""
-        }
-    },
-    "获取参数-导航所需导航点": {
-        "action": {
-            "type": "DoNothing"
-        },
-        "attach": {
-            "dest_navigate_point": ""
         }
     },
     "图片识别是否已经打开地图": {
@@ -71,24 +47,6 @@
             "param": {
                 "template": ["地图/高原深域.png"],
                 "roi": [1188, 280, 92, 310]
-            }
-        }
-    },
-    "地图标记入口": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "template": ["地图/地图标记入口.png"],
-                "roi": [145, 12, 68, 66]
-            }
-        }
-    },
-    "地图标记列表标题": {
-        "recognition": {
-            "type": "TemplateMatch",
-            "param": {
-                "template": ["地图/地图标记列表标题.png"],
-                "roi": [5, 8, 118, 58]
             }
         }
     },

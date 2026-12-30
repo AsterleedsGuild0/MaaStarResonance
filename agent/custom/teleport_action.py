@@ -6,15 +6,9 @@ from maa.context import Context, RecognitionDetail, Rect
 from maa.custom_action import CustomAction
 from rapidfuzz import fuzz
 
-from agent.attach.common_attach import (
-    get_area_change_timeout,
-    get_dest_navi_map,
-    get_dest_navigate_point,
-    get_dest_tele_map,
-    get_dest_tele_point,
-)
+from agent.attach.common_attach import get_area_change_timeout, get_dest_tele_map, get_dest_tele_point
 from agent.constant.key_event import ANDROID_KEY_EVENT_DATA
-from agent.constant.map_point import MAP_POINT_DATA, NAVIGATE_DATA
+from agent.constant.map_point import MAP_POINT_DATA
 from agent.custom.general.power_saving_mode import exit_power_saving_mode
 from agent.logger import logger
 from agent.utils.param_utils import CustomActionParamError
@@ -35,23 +29,6 @@ class TeleportPointAction(CustomAction):
             logger.error("目的地图或目的传送点参数不能为空！")
             return False
         return teleport_or_navigate(context, dest_map, dest_tele_point, "传送", MAP_POINT_DATA)
-
-
-@AgentServer.custom_action("NavigatePoint")
-class NavigatePointAction(CustomAction):
-    @exit_power_saving_mode()
-    def run(
-        self,
-        context: Context,
-        _,
-    ) -> bool:
-        dest_map = get_dest_navi_map(context)
-        dest_navigate_point = get_dest_navigate_point(context)
-        logger.info(f"目的地图: {dest_map}, 目的导航点: {dest_navigate_point}")
-        if not dest_map or not dest_navigate_point:
-            logger.error("目的地图或目的导航点参数不能为空！")
-            return False
-        return teleport_or_navigate(context, dest_map, dest_navigate_point, "导航", NAVIGATE_DATA)
 
 
 def _select_floor(context: Context, floor: str) -> bool:
@@ -78,67 +55,6 @@ def _select_floor(context: Context, floor: str) -> bool:
     img = controller.post_screencap().wait().get()
     selected = context.run_recognition(target, img)
     return bool(selected and selected.hit and not tasker.stopping)
-
-
-def _select_marker(context: Context, dest_map: str, marker: str) -> bool:
-    """从地图标记列表选中赛季地点，不能在已失效的地图坐标上试点。"""
-    tasker = context.tasker
-    controller = tasker.controller
-    img = controller.post_screencap().wait().get()
-    location = context.run_recognition(
-        "通用文字识别",
-        img,
-        pipeline_override={"通用文字识别": {"expected": dest_map, "roi": [74, 637, 237, 54]}},
-    )
-    if not location or not location.hit:
-        return False
-    # 列表是半透明的，展开后底下的地图名和入口仍可能同时命中。
-    panel = context.run_recognition("地图标记列表标题", img)
-    if not panel or panel.hit:
-        return False
-    entry = context.run_recognition("地图标记入口", img)
-    if not entry or not entry.hit or not entry.box or tasker.stopping:
-        return False
-    box = entry.box
-    if not controller.post_click(box.x + box.w // 2, box.y + box.h // 2).wait().succeeded:
-        return False
-
-    # “全部”每屏约九行，保留上下页重叠，避免漏掉截断的行。
-    previous = None
-    max_pages = 6
-    for page in range(max_pages):
-        time.sleep(1)
-        if tasker.stopping:
-            return False
-        img = controller.post_screencap().wait().get()
-        panel = context.run_recognition("地图标记列表标题", img)
-        if not panel or not panel.hit:
-            return False
-        names = img[80:675:3, 238:405:3]
-        if previous is not None and numpy.array_equal(previous, names):
-            break
-        result = context.run_recognition(
-            "通用文字识别",
-            img,
-            pipeline_override={"通用文字识别": {"expected": marker, "roi": [235, 78, 174, 600]}},
-        )
-        if result is None or tasker.stopping:
-            return False
-        if result.hit and result.box:
-            # 只点名称列，避开右边的收藏星号。
-            box = result.box
-            if not controller.post_click(box.x + box.w // 2, box.y + box.h // 2).wait().succeeded:
-                return False
-            time.sleep(1)
-            return not tasker.stopping
-        if page + 1 < max_pages:
-            previous = names
-            if not controller.post_swipe(320, 610, 320, 180, 1000).wait().succeeded:
-                return False
-
-    if not tasker.stopping:
-        controller.post_click_key(ANDROID_KEY_EVENT_DATA["KEYCODE_M"]).wait()
-    return False
 
 
 def teleport_or_navigate(
@@ -185,39 +101,22 @@ def teleport_or_navigate(
         return False
     time.sleep(2)
 
-    # 2. 先选择楼层；赛季地点仅从列表选择，其他地点仍使用地图坐标。
+    # 2. 多层地图先确认楼层，再点击目标坐标。
     xy = point_data[dest_map][dest_point]
     if "floor" in xy and not _select_floor(context, xy["floor"]):
         logger.error(f"未能确认 {dest_map} 的{xy['floor']}楼层，停止选点")
         return False
     if context.tasker.stopping:
         return False
-    if "marker" in xy:
-        if not _select_marker(context, dest_map, xy["marker"]):
-            logger.error(f"无法在地图标记中确认 {dest_map} 的 {dest_point}，请检查当前赛季是否开放该地点")
-            return False
-    else:
-        context.tasker.controller.post_click(xy["x"], xy["y"]).wait()
-        time.sleep(2)
+    context.tasker.controller.post_click(xy["x"], xy["y"]).wait()
+    time.sleep(2)
 
     # 3. 判断是否可以直接过去
     img = context.tasker.controller.post_screencap().wait().get()
-    if "marker" in xy:
-        detail = context.run_recognition(
-            "通用文字识别",
-            img,
-            pipeline_override={"通用文字识别": {"expected": xy["title"], "roi": [866, 8, 346, 60]}},
-        )
-        if not detail or not detail.hit:
-            logger.error(f"地图标记详情与 {dest_point} 不符，停止{type_str}")
-            return False
     is_direct_tp = context.run_recognition(f"图片识别地点是否可以直接{type_str}", img)
     if not is_direct_tp or context.tasker.stopping:
         return False
     if not is_direct_tp.hit:
-        if "marker" in xy:
-            logger.error(f"{type_str}失败：所选地点没有{type_str}按钮")
-            return False
         # 3.1 不能直接过去：继续选择地点
         logger.info("无法直接过去，可能是图标重合，继续选择")
         img = context.tasker.controller.post_screencap().wait().get()
