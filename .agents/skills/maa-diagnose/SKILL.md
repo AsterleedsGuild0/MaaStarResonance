@@ -12,9 +12,11 @@ description: 在 MaaStarResonance 中根据已有日志、报错或失败截图�
 3. 回到对应版本的节点、选项覆盖、Python 参数和回调，检查是否走了预期分支。需要跨文件追踪时用[调用图谱](../maa-pipeline-graph/SKILL.md)。有原帧时按[测试与验收](../../../docs/knowledge/test-feature.md)区分离线识别和实机现象。没有原帧不能从单条未命中推断模板有误。
 4. 交付最短因果链、可定位的时间/节点/行号、证据支持的范围及下一项最小验证。证据被截断、日志缺段或构建不明时，列明不能排除的原因，不强行指定责任方。
 
+归因不清时按[故障分类](references/failure-map.md)检查缺失证据。工具不可用不等于项目报错，不为补齐诊断自动安装或切换版本。
+
 ## 可选：MaaEvidenceKit
 
-优先直接读取相关日志片段。多段 MaaFW 日志需要汇总时，仅使用已获准的本地 `maa-evidence-kit` 0.13.0 和 Node.js 22.17+。在独立 PowerShell 7 进程中关闭自动更新，避免更新 CLI 和用户级 Skill：
+优先直接读取相关日志片段。多段 MaaFW 日志需要汇总时，按[本地来源核对](references/runtime-discovery.md)确认已获准的 `maa-evidence-kit` 0.13.0 和 Node.js 22.17+。在独立 PowerShell 7 进程中关闭自动更新，避免更新 CLI 和用户级 Skill：
 
 ```powershell
 $env:MAA_EVIDENCE_AUTO_UPDATE = '0'
@@ -23,4 +25,4 @@ maa-evidence mla inspect ./assets/debug --summary --format text
 
 将示例路径换成该次日志所在目录。先看选中了哪些文件、覆盖范围与 `Completeness`，再回查原始行。`reduced`、截断或未选中的备份不能证明事件不存在。工具不是仓库必装依赖；不可用时直接读日志，不运行安装器、`latest`、Skill 同步或反馈命令。
 
-方法改编自 [Everything-Maa v0.2.1](https://github.com/KhazixW2/Everything-Maa/tree/v0.2.1/skills/maa-diagnose)，见[许可](../Everything-Maa.LICENSE)。
+上游版本与许可见[项目接入约定](../../../AGENTS.md#everything-maa)。

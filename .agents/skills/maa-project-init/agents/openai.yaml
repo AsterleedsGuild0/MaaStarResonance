@@ -1,0 +1,4 @@
+interface:
+  display_name: "Maa Project Init"
+  short_description: "Scan Maa projects into reusable context"
+  default_prompt: "使用 $maa-project-init 索引项目入口和资源，不自动写入报告。"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Maa Diagnose"
+  short_description: "Diagnose unknown failures from local evidence"
+  default_prompt: "使用 $maa-diagnose 只用指定的本地证据定位失败，不安装或更新工具。"

@@ -14,4 +14,6 @@ description: 在 MaaStarResonance 中梳理 Pipeline 入口、跨文件跳转、
 
 按问题交付一张带边类型的局部 Mermaid 图或一张调用关系表，附关键 `文件:行号`、未解析引用及需要补测的任务。除非明确要求，不写报告、不启动 Agent、不改资源。
 
-方法改编自 [Everything-Maa v0.2.1](https://github.com/KhazixW2/Everything-Maa/tree/v0.2.1/skills/maa-pipeline-graph)，见[许可](../Everything-Maa.LICENSE)。
+需要全项目清单时，复用[离线索引](../maa-project-init/SKILL.md)的 `--json` 结果定位入口和静态边，再补查动态目标。明确要求交互图时使用稳定的唯一节点 ID，原始中文名只作标签，按入口拆分子图并保留跨图跳转。区分状态转移与 `[JumpBack]` 的调用和返回，不能把所有返回都画成自环。
+
+上游版本与许可见[项目接入约定](../../../AGENTS.md#everything-maa)。

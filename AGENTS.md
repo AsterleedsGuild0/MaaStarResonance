@@ -102,15 +102,25 @@ For game tasks, have MFAAvalonia or Maa Pipeline Support load `assets/interface.
 
 ## Task References
 
-Read the applicable local skill before working, even if the client does not auto-discover it. For feature work involving image validation, use the development skill first and the Maa Crop skill for recognition checks. For image-only tasks, go straight to Maa Crop. Keep both skills in this repository only.
+Read the applicable local skill before working, even if the client does not auto-discover it. For feature work involving image validation, use the development skill first and the Maa Crop skill for recognition checks. For image-only tasks, go straight to Maa Crop. Use the specialists below only for the relevant part of the task, not as a mandatory sequence.
 
 | Task | Reference |
 | --- | --- |
 | Implement, modify, migrate or review Pipeline and Python Agent features, task entries and options | [Feature development skill](.agents/skills/maa-feature-development/SKILL.md) |
 | VS Code screenshots, history, ROI, color sampling, OCR, green masks and recognition tests | [Maa Crop skill](.agents/skills/maa-crop-replay/SKILL.md) |
+| Define a multi-screen workflow when its start, finish or safety limits are unclear | [Workflow design](.agents/skills/maa-workflow-build/SKILL.md) |
+| Verify framework protocol, schema, binding or event behavior at the target revision | [Versioned sources](.agents/skills/maa-wiki/SKILL.md) |
+| Inspect controllers, resource groups, imports and client support in PI V2 | [Interface guide](.agents/skills/maa-interface-guide/SKILL.md) |
+| Design node transitions, recognition and actions | [Pipeline guide](.agents/skills/maa-pipeline-guide/SKILL.md) |
+| Generate an OCR snippet or compare ROI expansions on an observed frame | [Offline generators](.agents/skills/maa-pipeline-generate/SKILL.md) |
+| Wire task options through overrides to the actual reader | [Option wiring](.agents/skills/maa-pipeline-option/SKILL.md) |
+| Choose checks for changed nodes, callbacks, callers and stop paths | [Pipeline testing](.agents/skills/maa-pipeline-testing/SKILL.md) |
 | Map node reachability, external entries and shared callers | [Pipeline graph](.agents/skills/maa-pipeline-graph/SKILL.md) |
 | Trace a behavior change across commits or releases | [Pipeline history](.agents/skills/maa-pipeline-history-audit/SKILL.md) |
 | Correlate an observed failure with logs, runtime and source | [Failure diagnosis](.agents/skills/maa-diagnose/SKILL.md) |
+| Inventory an existing project on request, without starting the Agent | [Offline index](.agents/skills/maa-project-init/SKILL.md) |
+| Explicitly requested `maafw-cli` operations | [CLI contract](.agents/skills/maa-cli-operate/SKILL.md) |
+| Explicitly requested scaffolding or maintenance of a `create-maa-project` project, not initialization of this checkout | [Scaffolding](.agents/skills/maa-project-create/SKILL.md) |
 | Add a feature or select a parameter channel | [Adding features](docs/knowledge/add-feature.md) |
 | Change nodes, options or Python extensions | [Modifying features](docs/knowledge/modify-feature.md) |
 | Look up nodes, `next`, `on_error` or `[JumpBack]` | [Pipeline reference](docs/knowledge/pipeline-reference.md) |
@@ -120,13 +130,20 @@ Read the applicable local skill before working, even if the client does not auto
 
 Use `pyproject.toml`, `uv.lock` and `package.json` for dependencies and commands. Editor/schema settings and launch profiles live in `.vscode/settings.json` and `.vscode/launch.json`. Site navigation is defined in `sidebars.js` and `docusaurus.config.js`.
 
+### Everything Maa
+
+The 13 upstream skill directories under `.agents/skills/` follow [Everything-Maa v0.2.1](https://github.com/KhazixW2/Everything-Maa/tree/ad590506eb9a21e78b709418bedafc4ac0068d38/skills) ([MIT license](.agents/skills/Everything-Maa.LICENSE)). `maa-feature-development` and `maa-crop-replay` are local and take precedence. Keep one entry per skill. Do not use the installer, change user or Codex settings, enable MCP servers or fetch moving tool versions. External runtimes are separate, optional, version-reviewed tools. Discovery only inspects an explicitly supplied local path; finding a Skill does not authorize executing it.
+
+- Apply project rules to every example. Keep Chinese names, JSONC comments and the existing parameter channels. The offline generators print snippets. Use controller-space dimensions from the recognition frame or a verified explicit size, not the orientation of a preview. Never infer permission to explore a device, select the first ADB target or launch the Agent directly.
+- For updates, compare the pinned commit above with the candidate tag in a read-only upstream checkout using `git -C <upstream> diff <pin> <candidate> -- skills/ LICENSE THIRD_PARTY_NOTICES.md packages/cli/`. Check added or removed files, dependency and installer changes, and affected callers before adopting any delta. Compare upstream `skills/<name>/` against `.agents/skills/<name>/` at the old pin first. Preserve local routing, bounded discovery, offline generation, and the graph, history and diagnosis adaptations. Never copy over the whole tree.
+- Update the pin and license together with the reviewed changes. Check metadata, relative links, the offline index, explicit-root locators, and both generators on landscape, portrait, non-16:9 and missing-size inputs. Keep local frames, logs and generated inventories out of commits.
+
 ## Runtime & Tooling
 
 - Use **uv** and `uv run` rather than system packages. Python minimum: 3.12; `.python-version` selects 3.13. Check `pyproject.toml`, `uv.lock` and the Android build configuration for MaaFW pins.
 - The development PI uses `.venv/Scripts/python.exe`. A cross-platform build matrix does not make the entry point portable. CI packages Windows x64/ARM64 and Android arm64/x64. Desktop UI builds require .NET 10; see `android/build-config.json` and workflows for Android tooling.
 - Use **Node.js >=20 and npm** for the site. Keep `package-lock.json`; do not add a second lockfile.
 - Use Node.js 22.15+ for `maa-tools`. `maatools.config.mts` derives the native version from the shared pin in `android/build-config.json`. The first check or test fetches the platform binding into `node_modules/.cache/maa-tools/`.
-- Keep Maa skills in `.agents/skills/` only. The project adaptations are not managed by the Everything-Maa installer. Review upstream changes before adopting them; do not enable global skills, MCP servers or automatic updates.
 - Never print or commit tokens from `scripts/config.toml`. Do not treat machine-specific paths in `assets/config/` as defaults. Start migrations with `--dry-run`. Changelog generation and packaging write files; do not use them as read-only probes.
 
 ## Testing & QA

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Maa Wiki"
+  short_description: "Find authoritative MaaFramework source knowledge"
+  default_prompt: "使用 $maa-wiki 按项目锁定版本核对 MaaFramework 原始文档与实现。"

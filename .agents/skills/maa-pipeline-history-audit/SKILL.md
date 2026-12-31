@@ -12,4 +12,6 @@ description: 在 MaaStarResonance 中追溯某个任务、图标、选项或 Age
 3. 对候选提交读取正文、补丁和 `git show <提交>:<路径>`。合并提交分别比较相关父提交，区分原始修复与合入时间。沿当时的 PI、Pipeline、Agent 和打包依赖还原行为，必要时参考[调用图谱](../maa-pipeline-graph/SKILL.md)。核对改名、回退、后续替换和实际发版标签，不能用今天的节点名或框架语义倒推旧版本。
 4. 回答「改之前 → 为什么改 → 当时怎么改 → 现在还生效吗」，每项给短哈希和路径。提交正文或讨论能支持的动机与根据差异推断的效果分开写；找不到原始理由就说明。缺少目标对象或运行证据时列出缺口，不把时间相邻当作因果。
 
-方法改编自 [Everything-Maa v0.2.1](https://github.com/KhazixW2/Everything-Maa/tree/v0.2.1/skills/maa-pipeline-history-audit)，见[许可](../Everything-Maa.LICENSE)。
+涉及协议或客户端差异时按[版本查证](../maa-wiki/SKILL.md)核对当时交付的绑定和运行库。历史选项按[实际读取通道](../maa-pipeline-option/SKILL.md)追到消费者；资源加载成功不能证明回调已注册，任务记录出现目标节点也不能证明动作已完成。
+
+上游版本与许可见[项目接入约定](../../../AGENTS.md#everything-maa)。
