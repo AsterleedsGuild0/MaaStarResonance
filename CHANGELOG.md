@@ -1,5 +1,19 @@
 # 更新日志
 
+## 0.13.3 (2026-12-31)
+
+### 🧹 日常维护
+
+- Update CHANGELOG @github-actions[bot]
+
+### 📌 发布
+
+- v0.13.3 @233Official
+
+### ⚙️ 持续集成
+
+- 在同一 Release 分发 MFA 和 MXU 双架构整包 @233Official
+
 ## 0.13.2 (2026-12-31)
 
 ### ✨ 新功能
