@@ -112,7 +112,7 @@ def _check_interface(root: Path, gui: str) -> dict[str, list[str]]:
     if gui == "mxu":
         for field in ("github", "mirrorchyan_rid", "mirrorchyan_multiplatform"):
             if field in data:
-                raise ValueError(f"{pi}: MXU preview must not contain {field}")
+                raise ValueError(f"{pi}: MXU must not contain {field}")
     for field, name in (("icon", "logo.ico"), ("license", "LICENSE"), ("contact", "CONTACT")):
         if data.get(field) != name:
             raise ValueError(f"{pi}: {field} must point to {name}")

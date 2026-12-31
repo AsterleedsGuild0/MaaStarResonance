@@ -7,6 +7,10 @@ on:
         description: "已发布且包含全部平台产物的精确 tag（不创建 Release）"
         required: true
         type: string
+      legacy:
+        description: "仅补传旧版无 GUI 后缀的 Windows 包（v0.13.2 及以前）"
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       tag:
@@ -43,7 +47,7 @@ jobs:
       - uses: MirrorChyan/uploading-action@v1
         with:
           filetype: latest-release
-          filename: "MaaStarResonance-${{ matrix.os }}-${{ matrix.arch }}-${{ inputs.tag }}.${{ matrix.extension }}"
+          filename: "MaaStarResonance-${{ matrix.os }}-${{ matrix.arch }}-${{ inputs.tag }}${{ matrix.os == 'win' && !inputs.legacy && '-MFAA' || '' }}.${{ matrix.extension }}"
           tag: ${{ inputs.tag }}
           mirrorchyan_rid: MaaStarResonance
 

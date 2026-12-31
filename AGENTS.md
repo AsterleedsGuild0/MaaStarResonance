@@ -3,7 +3,7 @@
 ## Project Overview
 
 MaaStarResonance uses MaaFramework for image-based automation in 星痕共鸣. Windows uses MFAAvalonia by default;
-MXU is a separate local preview. Both target MuMu over ADB. Android packages use MaaFwApp.
+MXU is a separate, manual-download Windows package. Both target MuMu over ADB. Android packages use MaaFwApp.
 Docusaurus and React are for the documentation site only.
 
 Communicate in Simplified Chinese. Keep this guide in English. Preserve Chinese game labels, node names and file paths exactly as used in the repository.
@@ -62,8 +62,9 @@ flowchart LR
 - Return base and delivery commits, checks, artifact locations and unverified cases. The integration owner coordinates
   independent review, integration and joint checks on the same revision. Local success does not authorize publication
   or changes to update channels.
-- See the [MXU issue set](.github/mxu-integration.md) for ownership and remaining checks. Keep preview ZIPs off the
-  production Release: older clients may select them even when the filenames have a different prefix.
+- See the [MXU issue set](.github/mxu-integration.md) for ownership and remaining checks. Only publish the complete
+  `-MFAA.zip` and `-MXU.zip` pairs, never preview ZIPs. Check the draft's REST asset order: older MFA clients select
+  the first matching architecture. Keep MXU out of the production update channels, including MirrorChyan.
 
 ## Development Commands
 
@@ -128,7 +129,7 @@ Use `pyproject.toml`, `uv.lock` and `package.json` for dependencies and commands
   Run `--runtime` only on a fresh, trusted, disposable copy on matching Windows hardware. A DLL probe cannot confirm
   which library the GUI actually selects at startup, nor can it verify IPC or device control.
 - Under `.github/workflows/`, `check.yml` runs locked Python and resource checks on Ubuntu; `docs.yml` builds the site independently. Pushes and PRs use path filters. Dispatch `check.yml` to run both.
-- `install.yml` builds Windows x64 for relevant PRs and adds Android arm64 on `main` pushes. For full validation without publishing, use `gh workflow run install.yml --ref <branch> -f target=all`. Only a `v*` tag push publishes, after both checks and all four builds succeed. See [build targets](docs/开发者文档/content/Android构建与发布.md#构建入口与发布边界).
+- `install.yml` builds Windows x64 for relevant PRs and adds Android arm64 on `main` pushes. For validation without publishing, use `gh workflow run install.yml --ref <branch> -f target=all`. Only a `v*` tag push publishes, after both Windows clients and Android build for both architectures and all checks succeed. See [build targets](docs/开发者文档/content/Android构建与发布.md#构建入口与发布边界).
 
 - Match checks to the change. Report what was actually verified: static review, resource loading, plugin recognition, offline control flow or live execution. None implies the next. Verify Python registration separately from resource loading; see [testing and acceptance](docs/knowledge/test-feature.md) for runtime differences and side effects.
 - Prefer the existing Maa Crop session for image checks. Test target and similar non-target frames. For shared changes, identify every affected entry and report coverage per caller. Exercise state changes, cancellation, cooldowns and stop paths where applicable; a still image cannot verify timing.

@@ -30,13 +30,13 @@ Android 使用 MaaFwApp，在 `1280x720 / 240 dpi` 虚拟屏运行，要求 Andr
 | 命中构建路径的 PR | x64 | 不使用签名凭据，不构建 APK | 否 |
 | 命中构建路径的 `main` 推送 | x64 | arm64 | 否 |
 | 手动运行 `install` | 按 `target` 选择 | 按 `target` 选择 | 否 |
-| 推送 `v*` 标签 | x64 和 ARM64 | arm64 和 x64 | 检查和构建通过后发布 |
+| 推送 `v*` 标签 | MFA 和 MXU 各有 x64、ARM64 | arm64 和 x64 | 检查和构建通过后发布 |
 
 构建路径包括打包工作流、`android/`、`assets/`、`agent/`、Python 打包脚本和依赖文件、应用图标及许可文件。只修改文档不会触发 `install`。同一分支或 PR 的新自动构建会取消旧构建。手动运行即使选中标签也不会发布。
 
 手动选择 `all`（默认）会运行资源和文档检查及全部四个平台构建。只要某个平台时，选择 `windows`（双架构）、`windows-x64`、`android`（双架构）、`android-arm64` 或 `android-x64`。涉及 Android 时，打包单测只执行一次，每个 ABI 仍单独验证签名、运行库并生成校验文件。
 
-标签推送不受手动选项限制。资源、文档检查和四平台构建必须全部成功，才会生成更新说明、创建 Release 和同步 Mirror酱。非发版构建跳过这些步骤。
+标签推送不受手动选项限制。资源、文档检查和两种 Windows 客户端、Android 的双架构构建必须全部成功，才会生成更新说明、创建 Release 和同步 Mirror酱。非发版构建跳过发布步骤。
 
 ## 版本、签名与固定依赖
 
@@ -79,8 +79,10 @@ MaaStarResonance-android-arm64-<tag>.apk
 MaaStarResonance-android-arm64-<tag>.apk.sha256
 MaaStarResonance-android-x64-<tag>.apk
 MaaStarResonance-android-x64-<tag>.apk.sha256
-MaaStarResonance-win-x86_64-<tag>.zip
-MaaStarResonance-win-aarch64-<tag>.zip
+MaaStarResonance-win-x86_64-<tag>-MFAA.zip
+MaaStarResonance-win-x86_64-<tag>-MXU.zip
+MaaStarResonance-win-aarch64-<tag>-MFAA.zip
+MaaStarResonance-win-aarch64-<tag>-MXU.zip
 ```
 
 Release 直接提供 APK，不发布 `wheels-win-x64`、`wheels-win-arm64` 或桌面预览包。发布前再次校验 APK 的 SHA-256。红米 K80 Pro 等 ARM64 手机下载 arm64；x64 用于相应 Android x86_64 环境，不表示已经完成运行验收。
@@ -93,12 +95,12 @@ Release 附件上传完毕后，`install` 直接调用可复用的 `mirrorchyan.
 
 | os | arch | 上传文件 |
 | --- | --- | --- |
-| `win` | `aarch64` | 对应 Windows ARM64 ZIP |
-| `win` | `x86_64` | 对应 Windows x64 ZIP |
+| `win` | `aarch64` | Windows ARM64 的 MFAA ZIP |
+| `win` | `x86_64` | Windows x64 的 MFAA ZIP |
 | `android` | `arm64` | 对应 arm64 APK |
 | `android` | `x64` | 对应 x64 APK |
 
-资源 ID 沿用 `MaaStarResonance`。维护者需在 Mirror酱确认资源及令牌允许这四组平台/架构；GitHub secrets 的存在本身不证明服务端已开通 Android 分发。APK 原样上传，不解包、不重新压缩，`.sha256` 不作为安装包上传。
+资源 ID 沿用 `MaaStarResonance`。MXU 仅在 GitHub 提供整包下载，不进入这个更新渠道。手动补传 v0.13.2 及以前的无后缀 Windows 包时，勾选 `legacy`；新版本不要勾选。APK 原样上传，不解包、不重新压缩，`.sha256` 不作为安装包上传。
 
 上传动作根据 tag 自动区分渠道：包含 `alpha` 为 alpha，包含 `beta` 或 `rc` 为 beta，其余为 stable。所有安装包同步成功后才同步该 tag 的更新说明；编辑非草稿 Release 时，更新说明工作流也使用被编辑 Release 的 tag。
 

@@ -1,11 +1,11 @@
 # Windows 并行接入 MXU：本地 Issue 集
 
-## 父项：保留 MFAAvalonia，提供可独立验证的 MXU 测试包
+## 父项：默认使用 MFAAvalonia，提供可独立安装的 MXU 整包
 
-Windows 正式包使用 MFAAvalonia。MXU 查找运行库和 ADB 辅助程序的位置与 MFA 不同，不能直接替换可执行文件。两个客户端使用同一份业务源码，分别装配到独立目录。
+Windows 正式包分别使用 `-MFAA.zip` 和 `-MXU.zip` 后缀。MXU 查找运行库和 ADB 辅助程序的位置与 MFA 不同，不能直接替换可执行文件。两个客户端使用同一份业务源码，分别装配到独立目录。
 
 字母是本地编号。参见[本地打包说明][build]和[成品检查][check]。本地验包不代表 CI 已提供双客户端工件或 MuMu 已通过验收。
-本轮不替换默认客户端，不迁移用户配置，不改 Android 外壳，不发布或申请更新渠道。
+MXU 只提供 GitHub 手动整包下载，不迁移用户配置，不改 Android 外壳，不接入自动更新或 Mirror酱。
 
 [build]: ../docs/开发者文档/content/开发随笔.md#装配-windows-客户端
 [check]: ../docs/knowledge/test-feature.md#桌面成品检查
@@ -51,7 +51,7 @@ E 复用 B 的 `validate_python_package`，从解压包读取事实，不导入�
   MFA 保留当前布局和本地 RID 运行库覆盖；MXU 将 SDK 的 `bin/` 内容放进 `maafw/`，
   将 `share/MaaAgentBinary/` 放进 `maafw/MaaAgentBinary/`。
 - 测试工件按 `preview-<gui>-win-<arch>-<tag>` 区分，不能被正式发布的 `MaaStarResonance-win-*` 匹配。
-  保持现有 MFA 正式包名、RID 和发布步骤。MXU 测试 PI 不沿用生产 `mirrorchyan_rid`、`mirrorchyan_multiplatform` 或 GitHub 更新入口；
+  MFA 保留原 RID。MXU 发行包和测试包的 PI 都不沿用生产 `mirrorchyan_rid`、`mirrorchyan_multiplatform` 或 GitHub 更新入口；
   在隔离目录验证不会下载或覆盖正式包。
 
 ## A 修复超时选项写错节点和数字输入类型
@@ -88,7 +88,7 @@ G 需核对客户端输入和最终覆盖值，不能只凭参数测试判定客
 
 ## D 判定双客户端更新是否可能下载错包
 
-现有 Windows 包无 GUI 后缀。[MXU v2.13.1 的更新器][mxu-update] 在附件列表中优先选 MXU，但直链回退会先尝试无后缀包。只调查，不改生产渠道或发布附件。
+截至 v0.13.2，Windows 包无 GUI 后缀。[MXU v2.13.1 的更新器][mxu-update] 在附件列表中优先选 MXU，但直链回退会先尝试无后缀包。以下旧版样本用于解释分发边界。
 
 - [x] 对照 [MFA v2.17.0-beta.1 的选包规则][mfa-update] 和存量发行版，检查两架构的正常、API 失败和缺包路径。
 - [x] 比较无后缀、双后缀方案及 Mirror酱全量和增量更新。离线样本不能证明共用渠道安全，禁止混发。
@@ -128,10 +128,10 @@ N 是实际发行名，M 和 X 是离线构造的替代名，不是已发布的�
 
 ### 分发边界与恢复
 
-1. MFA 保留原仓库、无后缀整包和 `MaaStarResonance` RID。MXU 测试包只放独立目录，不带生产更新入口，不共享配置、缓存或待安装包。
+1. 同一 Release 按架构成对发布 `-MFAA.zip` 和 `-MXU.zip`，不再附无后缀包。MFA 保留 `MaaStarResonance` RID；MXU 独立安装，不带生产更新入口，不共享配置、缓存或待安装包。
    **不要把 MXU ZIP 拖入 MFA 更新。** 缺少 RID 时，[MFA 可能只比较项目名和版本][mfa-drag]，无法据此区分 GUI。
 2. Mirror酱全量由服务端按 RID、平台、架构和频道返回 URL，客户端不再按 GUI 选文件。[增量更新][incremental]还依赖已装版本；同版本号不能证明文件来自同一 GUI。[每个 GUI 需要独立 RID][rid]。
-3. 若决定开放 MXU 更新，建议使用独立 Release 仓库。维护者须与 Mirror酱确认新 RID、上传匹配和增量基线。[M9A v4.17.0][m9a-rid] 使用两个 RID，可参考其分流方式，不能据此推断本项目已具备相同渠道。
+3. [MFA v2.17.0](https://github.com/MaaXYZ/MFAAvalonia/blob/v2.17.0/MFAAvalonia/Helper/Updates/GitHubAssetPriority.cs) 把 `MFAA` 当作未标注，仍优先于同架构的 `MXU`。旧版同分取首项，发布前必须核对草稿 REST 附件顺序。该检查无法保证 GitHub 日后不重新排序。若开放 MXU 更新，先按 [M9A 的分流方式][m9a-rid] 与 Mirror酱确认独立 RID、上传匹配和增量基线。
 4. 切换 GUI 用新目录全量安装。保留原目录和对应配置；失败时停用自动覆盖，恢复同 GUI、同架构的已验证整包和备份。基线不明时不用增量。上线前还要隔离实测升级、中断恢复及另一目录不受影响。
 
 [mxu-gate]: https://github.com/MaaXYZ/MXU/blob/v2.13.1/src/services/updateService.ts#L462-L486
@@ -170,12 +170,12 @@ ARM64 未执行 `--runtime`，需要对应架构的 Windows 环境。
 
 ## F 在 CI 增加独立测试工件
 
-CI 当前只发布两种 Windows 架构的 MFA 和两种 Android APK。让维护者先下载可追溯的双客户端测试工件，不改变正式发版条件、权限和附件集合。
+分支保留可追溯的双客户端测试工件；推送 `v*` 标签时，`install` 从源码生成 MFA，`desktop-package` 只构建正式 MXU，二者都是发布前置条件。
 
-- [x] `install.yml` 的 `desktop-preview` 仅在非发布分支上下文运行。MFA 和 MXU 按架构取回同一提交的 wheels，各自在独立 runner 用 C 的 `--gui` 入口装配。
+- [x] `desktop-package` 仅在非发布分支上下文生成预览包。MFA 和 MXU 按架构取回同一提交的 wheels，各自在独立 runner 用 C 的 `--gui` 入口装配。
 - [x] 复核最终 ZIP 的提交、文件名、架构、版本和 SHA-256，重新解压后运行 E。x64 必须通过 `--runtime`，ARM64 在 x64 runner 上只做静态检查。失败不上传。
 - [x] 工作流与样例附件清单已离线核对。`preview-<gui>-win-<arch>-<tag>` 不进入正式附件集合，发布、Mirror酱和更新日志任务均不依赖预览任务。
-- [ ] 尚未运行远端 CI。获授权后用非发版事件核对四份 Actions 工件。每份应含同名 `.zip`、`.sha256` 和 `.json`；
+- [ ] [x64 双客户端预览](https://github.com/AsterleedsGuild0/MaaStarResonance/actions/runs/52888514274)已通过。ARM64 仍需用非发版事件核对。每份应含同名 `.zip`、`.sha256` 和 `.json`；
   核对 JSON 中的 `git.sha`、`validation.level` 和 `validation.runner_arch`。禁止推 tag 试验。
 
 ## G 在 MuMu 上对照验收两种客户端

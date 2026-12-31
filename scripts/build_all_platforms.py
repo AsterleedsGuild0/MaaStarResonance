@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """按目标下载官方 SDK 和一个桌面客户端，在独立工作目录装配并打包。
 
-省略 --gui 保留 MFA 正式包名；显式选择客户端生成 preview 测试包。例如：
+省略 --gui 默认 MFA；显式选择客户端时生成 preview 测试包，另加 --release 使用发行文件名。例如：
     python scripts/build_all_platforms.py --only-os win --only-arch x86_64 --gui mxu
     python scripts/build_all_platforms.py --tag v1.2.3 --only-os win --skip-deps
 """
@@ -166,8 +166,14 @@ def build_one(
     staging.mkdir(parents=True)
     out = RELEASES_DIR / tag
     out.mkdir(exist_ok=True)
-    prefix = f"preview-{gui}" if args.gui else "MaaStarResonance"
-    archive = out / f"{prefix}-{target}-{tag}.zip"
+    if args.gui and not args.release:
+        archive = out / f"preview-{gui}-{target}-{tag}.zip"
+    elif system == "win":
+        from scripts.release_assets import windows_zip
+
+        archive = out / windows_zip(tag, arch, gui)
+    else:
+        archive = out / f"MaaStarResonance-{target}-{tag}.zip"
     archive.unlink(missing_ok=True)
     if args.gui:
         archive.with_suffix(".json").unlink(missing_ok=True)
@@ -233,7 +239,8 @@ def load_github_token_from_config() -> str | None:
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="在本机装配并打包多平台产物")
     ap.add_argument("--tag", help="版本标签，如 v1.2.3；若省略，将自动生成临时标记")
-    ap.add_argument("--gui", choices=("mfa", "mxu"), help="显式选择客户端生成测试包；省略生成原名 MFA 包")
+    ap.add_argument("--gui", choices=("mfa", "mxu"), help="显式选择客户端生成测试包；省略默认 MFA")
+    ap.add_argument("--release", action="store_true", help="使用发行包名而非 preview 前缀，不上传")
     ap.add_argument(
         "--maafw-version", help=f"MaaFramework 标签，默认 {DEFAULT_VERSIONS['MaaFramework']}（MAAFW_VERSION）"
     )

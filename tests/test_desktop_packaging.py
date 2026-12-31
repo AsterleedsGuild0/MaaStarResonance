@@ -126,8 +126,11 @@ class DesktopPackagingTest(unittest.TestCase):
         mfa.unlink()  # MXU 不依赖 MFA；也不会清理 MFA 已产生的目录和摘要。
         mxu = self.cache("MXU", "MXU-win-x86_64-v2.13.1.zip", MXU)
         self.package("--gui", "mxu")
-        for gui, prefix in (("mfa", "MaaStarResonance"), ("mxu", "preview-mxu")):
-            package = self.out / f"{prefix}-win-x86_64-{TAG}.zip"
+        for gui, filename in (
+            ("mfa", f"MaaStarResonance-win-x86_64-{TAG}-MFAA.zip"),
+            ("mxu", f"preview-mxu-win-x86_64-{TAG}.zip"),
+        ):
+            package = self.out / filename
             stage = self.releases / ".build" / TAG / f"staging-{gui}-win-x86_64"
             self.assertTrue((stage / "install/interface.json").is_file())
             digest = hashlib.sha256(package.read_bytes()).hexdigest()
@@ -168,6 +171,23 @@ class DesktopPackagingTest(unittest.TestCase):
         self.assertIn("# init_python_env", (self.root / "agent/main.py").read_text())
         self.assertFalse((self.root / "assets/resource/base/model/ocr").exists())
         self.assertEqual((self.root / "assets/interface.json").read_text(), "// JSONC\n" + json.dumps(self.pi))
+
+    def test_release_mxu_is_separate_from_preview_and_has_no_production_updates(self) -> None:
+        for arch in ("x86_64", "aarch64"):
+            with self.subTest(arch=arch):
+                self.cache("MaaFramework", f"MAA-win-{arch}-v6.1.0-rc.1.zip", SDK)
+                self.cache("MXU", f"MXU-win-{arch}-v2.13.1.zip", MXU)
+                self.package("--gui", "mxu", arch=arch)
+                self.package("--gui", "mxu", "--release", arch=arch)
+                self.assertTrue((self.out / f"preview-mxu-win-{arch}-{TAG}.zip").is_file())
+                package = self.out / f"MaaStarResonance-win-{arch}-{TAG}-MXU.zip"
+                with ZipFile(package) as z:
+                    pi = json.loads(z.read("interface.json"))
+                    self.assertEqual(pi["version"], TAG)
+                    self.assertFalse({"github", "mirrorchyan_rid", "mirrorchyan_multiplatform"}.intersection(pi))
+                    self.assertEqual(z.read("mxu.exe"), b"mxu")
+                digest = hashlib.sha256(package.read_bytes()).hexdigest()
+                self.assertEqual(package.with_suffix(".sha256").read_text().strip(), f"{digest}  {package.name}")
 
     def test_offline_default_mfa_rejects_corrupt_cache(self) -> None:
         version = build.DEFAULT_VERSIONS["MFAAvalonia"]

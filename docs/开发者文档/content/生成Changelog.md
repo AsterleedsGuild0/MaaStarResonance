@@ -239,7 +239,7 @@ def _filter_squash_commits(self, commits):
 
 ## CI 集成
 
-`.github/workflows/install.yml` 的 `changelog` 任务检出完整 Git 历史，向 `scripts/generate_changelog.py` 传入 `GITHUB_TOKEN`。脚本使用 `--latest` 生成当前版本的 Release 正文。
+`.github/workflows/install.yml` 的 `changelog` 任务检出完整 Git 历史，向 `scripts/generate_changelog.py` 传入 `GITHUB_TOKEN`。脚本使用 `--latest` 生成当前版本的更新说明。`release` 任务核对附件后，在 GitHub Release 正文末尾追加下载表，不写入历史更新日志。
 
 只有推送 `v*` 标签触发发布时，工作流才会再生成完整的 `CHANGELOG.md`，将它与 `.github/changelog/changelog-pr-authors.json` 的变更一起提交到默认分支。没有差异时不创建提交。手工维护的昵称映射不在自动回写范围内。
 
