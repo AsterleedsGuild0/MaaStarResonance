@@ -1,5 +1,59 @@
 # 更新日志
 
+## 0.13.2 (2026-12-31)
+
+### ✨ 新功能
+
+- 独立装配 Windows MXU 测试包并保留默认 MFA 入口 @233Official
+
+### 🐛 Bug修复
+
+- 自动钓鱼导航前先唤醒游戏，结算等待可中断 @233Official
+- 停止自动钓鱼时释放收线和方向触点 @233Official
+- 从地图标记核对浮游之茧并避免误点空地 @233Official
+- 登录时关闭欢迎回归弹窗并复核主界面 @233Official
+- 停止切换分线后不再继续输入 @233Official
+- 为 Windows ARM64 和 x64 分别准备离线 Python 依赖 @233Official
+- 修正场景切换超时节点并校验五项整数输入 @233Official
+
+### 🎨 代码重构
+
+- 移除已下线的浮游之茧任务和专用导航 @233Official
+- 将 Android 依赖和发版作者数据归入各自目录 @233Official
+- 在入口准备好项目路径后加载本地依赖 @233Official
+
+### 💄 样式
+
+- 按 Ruff 规则整理 Python 存量代码 @233Official
+
+### 📚 文档
+
+- 记录双客户端验包步骤和更新渠道隔离依据 @233Official
+- 明确 MXU 并行接入的装配契约和验收分工 @233Official
+
+### 🧹 日常维护
+
+- Update CHANGELOG @github-actions[bot]
+- 清理已停用的资源下载脚本和发版配置 @233Official
+- 移除过时的 Copilot Python 指令 @233Official
+
+### 🧪 测试
+
+- 从解压后的桌面包验证离线初始化和框架加载 @233Official
+
+### 📌 发布
+
+- v0.13.2 @233Official
+
+### 🔧 配置文件
+
+- 对齐 VS Code 测试发现和 Agent 调试入口 @233Official
+
+### ⚙️ 持续集成
+
+- 改用 Ubuntu 分流检查并按需构建 Windows 和 Android @azmiao
+- 为非发布构建增加 MFA 和 MXU 双架构验包工件 @233Official
+
 ## 0.13.1 (2026-12-28)
 
 ### ✨ 新功能
@@ -1244,11 +1298,11 @@
 
 ### 🔧 配置文件
 
-- 修改包体名称 @233PC
+- 修改包体名称 @233
 
 ## 0.0.1 (2025-09-08)
 
 ### 🧹 日常维护
 
-- 📝 更新开发随笔 @233PC
+- 📝 更新开发随笔 @233
 - Initial commit @233Official
