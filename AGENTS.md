@@ -79,7 +79,9 @@ Run from the repository root. See [Quick start](docs/开发者文档/content/快
 | `uv tool install prek` | Install the Git hook runner outside `.venv`. Keep it out of `[project].dependencies`, which feeds Windows wheel downloads. |
 | `prek install` | Install hooks from `.pre-commit-config.yaml` in this checkout, including when migrating from pre-commit. |
 | `prek run --files <paths>` | Check changed files. Python, Markdown and PNG hooks may rewrite them. Reserve `--all-files` for intentional repository-wide checks. |
-| `npm ci` | Install site dependencies from `package-lock.json`. |
+| `npm ci` | Install site and development dependencies from `package-lock.json`. |
+| `npm run maa:check` | Diagnose the PI and Pipeline using the project-local `@nekosu/maa-tools`. Does not test recognition. |
+| `npm run maa:test` | Check built-in recognitions against saved images in `tests/recognition/`. Use `npm run --silent maa:test "--" --json` for machine output. No device or Python Agent. |
 | `npm start` | Start the documentation development server. |
 | `npm run docs:check` | Build Docusaurus and check links. Same as `npm run build`; produces build artifacts. |
 | `npm run serve` | Preview the built site. |
@@ -106,6 +108,9 @@ Read the applicable local skill before working, even if the client does not auto
 | --- | --- |
 | Implement, modify, migrate or review Pipeline and Python Agent features, task entries and options | [Feature development skill](.agents/skills/maa-feature-development/SKILL.md) |
 | VS Code screenshots, history, ROI, color sampling, OCR, green masks and recognition tests | [Maa Crop skill](.agents/skills/maa-crop-replay/SKILL.md) |
+| Map node reachability, external entries and shared callers | [Pipeline graph](.agents/skills/maa-pipeline-graph/SKILL.md) |
+| Trace a behavior change across commits or releases | [Pipeline history](.agents/skills/maa-pipeline-history-audit/SKILL.md) |
+| Correlate an observed failure with logs, runtime and source | [Failure diagnosis](.agents/skills/maa-diagnose/SKILL.md) |
 | Add a feature or select a parameter channel | [Adding features](docs/knowledge/add-feature.md) |
 | Change nodes, options or Python extensions | [Modifying features](docs/knowledge/modify-feature.md) |
 | Look up nodes, `next`, `on_error` or `[JumpBack]` | [Pipeline reference](docs/knowledge/pipeline-reference.md) |
@@ -120,6 +125,8 @@ Use `pyproject.toml`, `uv.lock` and `package.json` for dependencies and commands
 - Use **uv** and `uv run` rather than system packages. Python minimum: 3.12; `.python-version` selects 3.13. Check `pyproject.toml`, `uv.lock` and the Android build configuration for MaaFW pins.
 - The development PI uses `.venv/Scripts/python.exe`. A cross-platform build matrix does not make the entry point portable. CI packages Windows x64/ARM64 and Android arm64/x64. Desktop UI builds require .NET 10; see `android/build-config.json` and workflows for Android tooling.
 - Use **Node.js >=20 and npm** for the site. Keep `package-lock.json`; do not add a second lockfile.
+- Use Node.js 22.15+ for `maa-tools`. `maatools.config.mts` derives the native version from the shared pin in `android/build-config.json`. The first check or test fetches the platform binding into `node_modules/.cache/maa-tools/`.
+- Keep Maa skills in `.agents/skills/` only. The project adaptations are not managed by the Everything-Maa installer. Review upstream changes before adopting them; do not enable global skills, MCP servers or automatic updates.
 - Never print or commit tokens from `scripts/config.toml`. Do not treat machine-specific paths in `assets/config/` as defaults. Start migrations with `--dry-run`. Changelog generation and packaging write files; do not use them as read-only probes.
 
 ## Testing & QA
@@ -132,7 +139,7 @@ Use `pyproject.toml`, `uv.lock` and `package.json` for dependencies and commands
 - `install.yml` builds Windows x64 for relevant PRs and adds Android arm64 on `main` pushes. For validation without publishing, use `gh workflow run install.yml --ref <branch> -f target=all`. Only a `v*` tag push publishes, after both Windows clients and Android build for both architectures and all checks succeed. See [build targets](docs/开发者文档/content/Android构建与发布.md#构建入口与发布边界).
 
 - Match checks to the change. Report what was actually verified: static review, resource loading, plugin recognition, offline control flow or live execution. None implies the next. Verify Python registration separately from resource loading; see [testing and acceptance](docs/knowledge/test-feature.md) for runtime differences and side effects.
-- Prefer the existing Maa Crop session for image checks. Test target and similar non-target frames. For shared changes, identify every affected entry and report coverage per caller. Exercise state changes, cancellation, cooldowns and stop paths where applicable; a still image cannot verify timing.
+- Use the existing Maa Crop session for capture, interactive tuning and green masks. Run `npm run maa:test` for repeatable recognition checks. Keep independent positive and confusable negative samples, retain only necessary pixels at their original coordinates, and label synthetic inputs. Never commit full device screenshots. For shared changes, cover each caller. Still images cannot verify timing, cancellation, cooldowns or stop paths.
 - Live acceptance requires authorization to operate the game. On MuMu, verify options, completion, stopping and failure paths with the affected entries. If authorization, device access or a scene is missing, state what remains unverified.
 - Android packaging tests: `uv run --locked python -m unittest discover -s tests -p test_android_packaging.py -v`. There is no npm `test` script or coverage gate.
 - For site content or navigation changes, run `npm run docs:check` and preview affected pages. For changes limited to `AGENTS.md` or `.agents/skills/`, check local links and skill metadata instead. These files are outside the site and the existing Markdown hook scope.

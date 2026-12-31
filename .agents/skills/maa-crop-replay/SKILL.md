@@ -51,9 +51,11 @@ Get-Process Code | Where-Object MainWindowTitle | Format-Table Id, MainWindowHan
 3. 回到未涂绿的原始历史帧，用导出的模板做识别，打开绿幕匹配。不要在已涂绿的制作图上自证。对另一张目标帧、相似非目标帧重复试验，按得分间隔选择阈值，搜索范围给布局偏移留余量。
 4. 用户要求合入时，按现有目录约定放到 `assets/resource/base/image/`，Pipeline 写相对图片路径、`green_mask: true` 和实测 ROI。检查 `enabled`、`action`、`target`、偏移、调用阶段及共享调用者。优先复用已有节点和 Agent 逻辑，不复制第二套流程。不要覆盖未保存的编辑器内容。
 
-## 5. 插件无法覆盖时的离线验证
+## 5. 离线回归与流程验证
 
-插件能完成的测试不另写脚本。若原生面板不能执行 Python 分支、动态覆盖或连续帧判断，且这些行为属于本次验证目标，优先复用已有测试；仍有缺口时才用 `uv run --locked python` 从标准输入临时调用项目已有 MaaFramework 和实际业务方法。用户指定仅用插件时不降级，说明缺口即可。
+用户要求查看插件历史、裁剪、调参或仅用插件时，仍使用上面的工作台。已有固定样本的批量回归直接用项目的 `npm run maa:test`，不逐张驱动 VS Code。需要机器结果时用 `npm run --silent maa:test "--" --json`，检查用例、节点、识别框、命中及跳过情况。按[测试与验收](../../../docs/knowledge/test-feature.md#离线识别回归)添加用例，原帧保留在本地，入库样本只保留必要区域的像素和原坐标。合成遮挡与真实角标分开报告，勿用模板本身生成正例。
+
+批量测试只执行内置识别，不执行节点动作。若需要验证 Python 分支、动态覆盖或连续帧判断，优先复用已有测试；仍有缺口时才用 `uv run --locked python` 从标准输入临时调用项目已有 MaaFramework 和实际业务方法。用户指定仅用插件时不降级，说明缺口即可。
 
 - 在独立进程中加载 `assets/resource/base`，用仅提供样本帧、记录输入的内存 `CustomController` 绑定 `Tasker`。在临时 `CustomAction` 的真实 `Context` 内调用 `run_recognition` 或现有业务方法，不重写算法、不启动正式任务链、不连接 ADB。注册检查与资源回放分进程；不要在 `Resource()` 进程中导入会启动 `AgentServer` 注册的任务模块。详见[测试与验收](../../../docs/knowledge/test-feature.md)。
 - 分清识别调用失败、未命中、命中但业务条件不满足。记录实际传入的覆盖值、分支返回值、模拟点击次数与坐标。不要用预设命中结果证明图像识别准确。保留同一任务实例跨帧运行，独立用例重置状态；明确标注合成画面和模拟时间，不提交临时工具。

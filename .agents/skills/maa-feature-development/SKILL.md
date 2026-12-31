@@ -13,6 +13,8 @@ description: 在 MaaStarResonance 仓库新增、修改、优化、迁移或审�
 - 从 `assets/interface.json` 的任务、`entry` 和选项出发，追踪 `pipeline_override` 实际写入的节点与字段。沿 `assets/resource/base/pipeline/` 中的识别、动作、`next` 和 `on_error` 找到终点。遇到自定义注册名时，继续追到 Python 装饰器、参数读取处和实际执行方法。若用户只给出 Python 文件或节点，则反向找到所有入口。
 - 查 Python 定义及调用者用语言服务器；跨 JSONC、Python、资源路径的字符串契约另查文本引用。检查公共节点、装饰器、注册名和共享模块的其他使用方，不只看当前入口。模板改名还要核对相对路径与大小写。
 - 明确本次改变什么、什么必须保持不变：起始画面、默认选项、动作顺序、完成条件、失败恢复、主动停止。已有改动以当前工作区为准，区分用户修改与本次改动。
+- 入口多或有间接引用时按[调用图谱](../maa-pipeline-graph/SKILL.md)查清影响范围。用户询问旧版本动机时查[历史变更](../maa-pipeline-history-audit/SKILL.md)；已有失败但不清楚出错环节时先做[日志诊断](../maa-diagnose/SKILL.md)。不为单一修改默认执行三套分析。
+- 复用流程前核对起始状态、无需操作的情形、允许消耗上限和返回位置。购买、领取等动作结果不明时先观察余额、库存或完成标志，不因超时直接重试。
 
 ## 2. 选择最小实现
 
@@ -61,9 +63,9 @@ description: 在 MaaStarResonance 仓库新增、修改、优化、迁移或审�
 
 | 改动 | 验证重点 |
 | --- | --- |
-| Pipeline、模板或资源 | `uv run --locked python scripts/check_resource.py assets/resource/base` 检查加载；按 [Maa Crop 技能](../maa-crop-replay/SKILL.md) 验证原帧、另一目标帧及相似非目标帧 |
+| Pipeline、模板或资源 | `npm run maa:check` 检查静态引用，`uv run --locked python scripts/check_resource.py assets/resource/base` 检查加载。按 [Maa Crop 技能](../maa-crop-replay/SKILL.md) 采样、调参，用 `npm run maa:test` 回归已有正反例；核对本次改动的节点确实在用例中 |
 | Python 动作、识别器、装饰器 | `prek run --files <改动的 Python 文件>`；运行相关测试，另进程核对导入与注册，不与 `Resource()` 混用 `AgentServer`，不直接启动 `agent/main.py` |
-| 入口、选项、参数 | 核对从界面值到读取端的完整路径，检查默认、关闭、合法零值及模式切换；资源加载不验证 PI 透传 |
+| 入口、选项、参数 | 按控制器和资源组合核对从界面值到读取端的完整路径。检查默认、关闭、合法零值及模式切换，关闭一个分支后检查同级候选是否仍可达；资源加载不验证 PI 透传 |
 | 状态和时序 | 选择对应的连续场景：按钮消失与持续、冷却前后、停止、重复运行、超时和退出；静态识别不能证明这些行为 |
 | 共享逻辑或迁移 | 按调用者分别检查共同行为及各自差异。比如协助组队战斗和不稳定空间共享复活处理，不代表两者的任务完成条件相同 |
 
