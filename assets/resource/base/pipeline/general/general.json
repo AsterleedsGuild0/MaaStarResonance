@@ -4,6 +4,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["general/主页面任务图标.png"],
+                "green_mask": true,
                 "roi": [22, 218, 26, 23]
             }
         },
@@ -156,6 +157,7 @@
             "type": "TemplateMatch",
             "param": {
                 "template": ["general/主页面任务图标.png"],
+                "green_mask": true,
                 "roi": [22, 218, 26, 23]
             }
         },
