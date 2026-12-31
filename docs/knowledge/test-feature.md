@@ -14,6 +14,7 @@ sidebar_label: 测试与验收
 | --- | --- | --- |
 | **编辑器静态检查** | JSON 语法、已配置 Schema 的字段诊断 | 不连接游戏，不验证识别或动作 |
 | **VSCode Maa 插件调试** | 单节点识别、截图、ROI 和取色 | 需配置工具及设备，不能替代完整任务验收 |
+| **[离线识别回归](#离线识别回归)** | 用固定正反例批量检查节点命中和识别框 | 不连接设备、不启动 Python Agent、不执行节点动作 |
 | **资源校验脚本** | 调用 MaaFramework 加载资源包 | 不导入 Python 自定义扩展，不启动任务 |
 | **文档构建** | Markdown/MDX、文档路由及构建期诊断 | 不测试游戏功能 |
 | **MaaDebugger** | 可选的独立调试工具 | 不在项目依赖中，需另行准备兼容版本 |
@@ -66,6 +67,40 @@ sidebar_label: 测试与验收
 2. 调试单个识别节点，确认目标命中、非目标不命中、ROI 合适。
 3. 在可控画面验证动作位置和效果。
 4. 手动运行完整任务，验证节点衔接、停止和异常分支。
+
+---
+
+## 离线识别回归
+
+改动模板或 ROI 后，用 Maa Crop 核对原图，再用 `maa-tools` 跑固定样本。先在仓库根目录准备好 OCR 等项目资源，使用 Node.js 22.15 或更高版本。
+
+```powershell
+npm ci
+npm run maa:check
+npm run maa:test
+```
+
+`maa:check` 诊断 PI 和 Pipeline，不跑识别。`maa:test` 读取 `assets/interface.json` 和 `tests/recognition/` 下的用例。首次执行需要联网下载与项目锁定版本对应的 MaaFramework 原生库，缓存位于 `node_modules/.cache/maa-tools/`。再次执行 `npm ci` 会重建 `node_modules`。
+
+```powershell
+# PowerShell 调用 npm.ps1 时，给分隔符加引号，避免参数被 npm 消费
+npm run maa:test "--" --list
+
+# 只测合成红点；--case 是文件内从 0 开始的序号
+npm run maa:test "--" --file tests/recognition/main-page.json --case 2
+
+# 读取结构化结果，核对各节点的识别详情
+npm run --silent maa:test "--" --json
+```
+
+### 添加正反例
+
+1. 在 `tests/recognition/` 下新增一个 JSON 文件，参考 `main-page.json`。`configs.controller` 和 `configs.resource` 使用 PI 声明的名称；`imageRoot` 相对于 `tests/recognition/`。
+2. 把要比较的节点列在 `nodes`。每张图的 `hits` 列出应命中的节点，其他节点必须不命中；负例写 `[]`。需要核对位置时写 `{ "node": "节点名", "box": [x, y, w, h] }`。
+3. 使用独立于模板的无损原帧。保留原尺寸、原坐标和搜索范围周围的必要像素，清除账号、聊天等无关内容。不要提交整张游戏截图。没有原图时标明哪些像素是合成的，不用合成结果宣称实机问题已解决。
+4. 检查正例、相似反例及共享模板的其他节点。确认选中了预期用例，没有跳过或加载失败。这里不应用 Python 运行时覆盖，不验证点击和时序。
+
+主页面示例保留了两张不同背景的主页面和一张地图列表的局部像素。`synthetic-badge.png` 在深色样本上叠加了一个圆心为 `(46, 219)`、半径为 5 像素的红点，用于检验局部遮挡。它不代表游戏实际角标的位置和大小。
 
 ---
 

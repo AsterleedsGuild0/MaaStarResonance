@@ -7,6 +7,8 @@
         "start": "docusaurus start",
         "build": "docusaurus build",
         "docs:check": "docusaurus build",
+        "maa:check": "maa-tools check",
+        "maa:test": "maa-tools test",
         "swizzle": "docusaurus swizzle",
         "deploy": "docusaurus deploy",
         "clear": "docusaurus clear",
@@ -27,6 +29,7 @@
     "devDependencies": {
         "@docusaurus/module-type-aliases": "^3.10.2",
         "@docusaurus/types": "^3.10.2",
+        "@nekosu/maa-tools": "1.4.4",
         "prettier-plugin-multiline-arrays": "^4.1.11"
     },
     "browserslist": {
